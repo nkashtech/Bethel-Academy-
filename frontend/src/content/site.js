@@ -177,8 +177,97 @@ export const edubridge = {
 }
 
 export const curricula = ['CAPS', 'IEB', 'Cambridge', 'Home Education']
+export const applicationCurricula = ['CAPS', 'IEB', 'Cambridge', 'Home Ed']
 export const gradeOptions = ['Grade R', ...Array.from({ length: 10 }, (_, i) => `Grade ${i + 1}`)]
 export const startOptions = ['Immediate', 'Next Term', 'Next Academic Year']
+export const academicYears = ['2025 / 2026', '2026 / 2027', '2027 / 2028', '2028 / 2029']
+export const genders = ['Male', 'Female']
+export const relationships = ['Mother', 'Father', 'Guardian', 'Other']
+
+export const gradeToPathway = {
+  'Grade R': 'foundation',
+  'Grade 1': 'foundation',
+  'Grade 2': 'foundation',
+  'Grade 3': 'foundation',
+  'Grade 4': 'intermediate',
+  'Grade 5': 'intermediate',
+  'Grade 6': 'intermediate',
+  'Grade 7': 'lower-secondary',
+  'Grade 8': 'lower-secondary',
+  'Grade 9': 'lower-secondary',
+  'Grade 10': 'igcse',
+}
+
+export const bankingDetails = {
+  accountHolder: 'BETHEL HOUSE OF GOD ACADEMY (PTY) LTD',
+  bankName: 'Nedbank',
+  accountNumber: '1238205909',
+  branchCode: '198765',
+  accountType: 'CA',
+  paymentReferenceHint: 'Student Full Name + Grade',
+  popEmail: 'admissions@bhga.co.za',
+}
+
+export const paymentPolicy = {
+  title: 'Strict 4-Day Grace Period & Automatic Onboarding Lock',
+  body: "Monthly tuition fees cover live daily virtual classes, 24/7 Edubridge E-Learning platform access, digital study packs, and internal academic support. Timely fee payment is essential to maintaining uninterrupted learning access. Only a maximum of 4 days of delay after the payment due date can be tolerated. If school fee payment falls behind schedule beyond this 4-day window, the child's onboarding and platform access will automatically be blocked until outstanding fees are settled and verified.",
+  externalExamsNote: 'External Cambridge Board Examination fees (Checkpoint / IGCSE) are separate and paid directly by parents to an accredited open examination host centre (e.g., British Council South Africa) at the time of exam registration.',
+}
+
+export const applicationDocuments = [
+  {
+    key: 'birth_certificate',
+    label: "Certified copy of Student's Birth Certificate / ID",
+    hint: 'PDF, JPG, or PNG (up to 2 files for front & back, max 4 MB each)',
+    required: true,
+    maxFiles: 2,
+  },
+  {
+    key: 'parent_ids',
+    label: "Certified copies of Parents' / Guardians' IDs or Passports",
+    hint: 'PDF, JPG, or PNG (up to 3 files for Guardian 1 & Guardian 2, max 4 MB each)',
+    required: true,
+    maxFiles: 3,
+  },
+  {
+    key: 'passport_photo',
+    label: 'Two (2) recent passport-sized photographs of the student',
+    hint: 'Upload up to 2 clear portrait photos (JPG, PNG, or PDF, max 4 MB each)',
+    required: true,
+    maxFiles: 2,
+  },
+  {
+    key: 'immunization_card',
+    label: 'Immunization / Clinic Card',
+    hint: 'Optional at submission — up to 2 files (PDF, JPG, or PNG, max 4 MB each)',
+    required: false,
+    maxFiles: 2,
+  },
+  {
+    key: 'report_card',
+    label: 'Most recent School Report Card / Academic Transcript',
+    hint: 'Optional for Grade R or first-time entrants (up to 3 files, max 4 MB each)',
+    required: false,
+    maxFiles: 3,
+  },
+  {
+    key: 'transfer_card',
+    label: 'Transfer Card / Clearance Certificate from previous school',
+    hint: 'Optional at submission if still awaiting clearance (up to 2 files, max 4 MB each)',
+    required: false,
+    maxFiles: 2,
+  },
+  {
+    key: 'proof_of_payment',
+    label: 'Proof of Payment for R1,000 Registration Fee & Tuition',
+    hint: 'Optional at submission — upload now if paid, or email to admissions@bhga.co.za later (up to 2 files)',
+    required: false,
+    maxFiles: 2,
+  },
+]
+
+export const declarationText =
+  'I/We, the undersigned parent(s) or legal guardian(s) of the above-named student, hereby declare that all information provided in this registration form is true, accurate, and complete. I/We agree to abide by the rules, code of conduct, Christian values, and financial policies of Bethel House of God Academy (BHGA)—including the strict 4-day payment delay limit and automatic onboarding block should school fees fall behind schedule. In the event of a medical emergency where I/we cannot be reached immediately, I/we authorize the academy authorities to seek necessary emergency medical treatment for my/our child.'
 
 // Answers taken from the Website Structure document, for the home page FAQ.
 export const faqs = [

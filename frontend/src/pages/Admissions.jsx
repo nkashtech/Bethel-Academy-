@@ -1,7 +1,8 @@
 import { Clock, Mail, MessageCircle, Phone, Video } from 'lucide-react'
 import { photos, school, telHref } from '../content/site'
 import { PageHero } from '../components/ui'
-import { ApplicationForm, ConsultationForm } from '../components/Forms'
+import { ConsultationForm } from '../components/Forms'
+import EnrollmentApplicationForm from '../components/EnrollmentApplicationForm'
 
 export default function Admissions() {
   const contacts = [
@@ -12,29 +13,34 @@ export default function Admissions() {
   ]
   return (
     <>
-      <PageHero eyebrow="Admissions & Contact" title="Join Bethel House of God Academy" subtitle="Enrollment & Consultation Enquiries" crumb="Admissions & Contact" photo={photos.boyUniform}>
+      <PageHero eyebrow="Admissions & Contact" title="Join Bethel House of God Academy" subtitle="Online Student Registration, Enrollment & Consultation Enquiries" crumb="Admissions & Contact" photo={photos.boyUniform}>
         <div className="mt-8 flex flex-wrap gap-3">
-          <a href="#apply" className="btn-gold">Start the application</a>
+          <a href="#apply" className="btn-gold">Start Online Application</a>
           <a href="#consultation" className="btn-outline-light">Book a Free Consultation</a>
         </div>
       </PageHero>
 
-      <section className="py-20">
-        <div className="wrap grid items-start gap-8 lg:grid-cols-[1.45fr_1fr]">
-          {/* Application */}
-          <div id="apply" className="scroll-mt-28 rounded-[2.25rem] border border-line bg-surface p-6 shadow-soft sm:p-10">
-            <p className="eyebrow"><span className="h-px w-6 bg-current" />Enrollment Application Form</p>
-            <h2 className="mt-3 font-serif text-4xl font-semibold text-royal-ink">Apply for your child</h2>
-            <p className="mb-8 mt-2 text-ink-soft">Fill in the form below to begin the application process for your child.</p>
-            <ApplicationForm />
+      <section className="py-16 sm:py-20">
+        <div className="wrap space-y-12">
+          {/* Full-width multi-step Student Registration & Enrollment Form */}
+          <div id="apply" className="scroll-mt-28 rounded-[2.25rem] border border-line bg-surface p-5 shadow-soft sm:p-10">
+            <div className="mb-8 border-b border-line pb-6">
+              <p className="eyebrow"><span className="h-px w-6 bg-current" />Student Registration &amp; Enrollment Form</p>
+              <h2 className="mt-3 font-serif text-4xl font-semibold text-royal-ink">Apply online for your child</h2>
+              <p className="mt-2 max-w-3xl text-ink-soft">
+                Complete all steps below to register your child online at Bethel House of God Academy—no paper forms or printing required. Your progress is saved automatically in your browser while you complete the form.
+              </p>
+            </div>
+            <EnrollmentApplicationForm />
           </div>
 
-          <div className="space-y-6">
-            {/* Direct contact */}
+          {/* Direct contact & 15-Minute Zoom Consultation */}
+          <div className="grid items-start gap-8 lg:grid-cols-2">
             <div className="relative overflow-hidden rounded-[2.25rem] bg-royal p-8 text-white">
               <div className="stripes absolute inset-0 [--stripe:0.1]" />
               <div className="relative">
                 <h2 className="font-serif text-3xl font-semibold">Direct Contact Details</h2>
+                <p className="mt-2 text-sm text-white/75">Need help with your application, supporting documents, or grade placement? Reach our admissions team directly.</p>
                 <ul className="mt-6 space-y-4">
                   {contacts.map((c) => {
                     const inner = (
@@ -56,7 +62,6 @@ export default function Admissions() {
               </div>
             </div>
 
-            {/* Consultation */}
             <div id="consultation" className="scroll-mt-28 rounded-[2.25rem] border-2 border-gold/50 bg-gold-cream p-6 sm:p-8">
               <span className="inline-flex items-center gap-2 rounded-full bg-royal px-3 py-1 text-[12px] font-bold text-white"><Video size={14} className="text-gold" /> Virtual Consultation</span>
               <h2 className="mt-4 font-serif text-3xl font-semibold text-royal-ink">Book a 15-Minute Zoom Consultation</h2>

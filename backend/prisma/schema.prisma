@@ -30,23 +30,104 @@ model Enquiry {
   @@index([createdAt])
 }
 
-// Admissions page enrollment application.
+// Admissions page full student registration & enrollment application.
 model Application {
-  id                Int              @id @default(autoincrement())
-  parentName        String           @db.VarChar(120)
-  email             String           @db.VarChar(160)
-  phone             String           @db.VarChar(30)
-  address           String           @db.VarChar(250)
-  studentName       String           @db.VarChar(120)
-  studentDob        DateTime         @db.Date
-  pathway           String           @db.VarChar(30)
-  previousSchooling String           @db.VarChar(200)
-  startDate         String           @db.VarChar(30)
-  comments          String?          @db.Text
-  status            SubmissionStatus @default(NEW)
-  createdAt         DateTime         @default(now())
+  id            Int    @id @default(autoincrement())
+  referenceCode String? @unique @db.VarChar(32)
+
+  // Enrollment header
+  academicYear String @default("2026 / 2027") @db.VarChar(20)
+  startDate    String @db.VarChar(30)
+  targetGrade  String @default("") @db.VarChar(30)
+  pathway      String @db.VarChar(30)
+
+  // Section 1: Student information
+  studentName       String   @db.VarChar(120)
+  preferredName     String?  @db.VarChar(80)
+  studentDob        DateTime @db.Date
+  gender            String   @default("") @db.VarChar(20)
+  nationality       String   @default("") @db.VarChar(80)
+  studentIdNumber   String   @default("") @db.VarChar(50)
+  homeLanguages     String   @default("") @db.VarChar(120)
+  currentCurriculum String   @default("") @db.VarChar(40)
+  address           String   @db.VarChar(250)
+  citySuburbPostal  String   @default("") @db.VarChar(160)
+
+  // Section 2: Previous schooling
+  previousSchooling      String  @db.VarChar(200)
+  previousSchoolName     String? @db.VarChar(160)
+  previousSchoolLocation String? @db.VarChar(160)
+  lastGradeCompleted     String? @db.VarChar(80)
+  reasonForLeaving       String? @db.VarChar(400)
+
+  // Section 3: Parent / Legal Guardian 1 (Primary Account Holder)
+  parentName                 String  @db.VarChar(120)
+  guardian1Relationship      String  @default("Parent") @db.VarChar(40)
+  guardian1RelationshipOther String? @db.VarChar(60)
+  guardian1IdNumber          String  @default("") @db.VarChar(50)
+  guardian1Occupation        String  @default("") @db.VarChar(160)
+  phone                      String  @db.VarChar(30)
+  guardian1WorkPhone         String? @db.VarChar(30)
+  email                      String  @db.VarChar(160)
+  guardian1Address           String? @db.VarChar(250)
+
+  // Section 3: Parent / Legal Guardian 2 (Optional)
+  hasGuardian2               Boolean @default(false)
+  guardian2Name              String? @db.VarChar(120)
+  guardian2Relationship      String? @db.VarChar(40)
+  guardian2RelationshipOther String? @db.VarChar(60)
+  guardian2IdNumber          String? @db.VarChar(50)
+  guardian2Occupation        String? @db.VarChar(160)
+  guardian2Phone             String? @db.VarChar(30)
+  guardian2WorkPhone         String? @db.VarChar(30)
+  guardian2Email             String? @db.VarChar(160)
+  guardian2Address           String? @db.VarChar(250)
+
+  // Section 4: Emergency contact (other than parents/guardians)
+  emergencyName         String  @default("") @db.VarChar(120)
+  emergencyRelationship String  @default("") @db.VarChar(80)
+  emergencyPhone        String  @default("") @db.VarChar(30)
+  emergencyAltPhone     String? @db.VarChar(30)
+
+  // Section 5: Medical & health information
+  hasAllergies             Boolean @default(false)
+  allergiesDetails         String? @db.Text
+  hasChronicConditions     Boolean @default(false)
+  chronicConditionsDetails String? @db.Text
+  hasSupportNeeds          Boolean @default(false)
+  supportNeedsDetails      String? @db.Text
+  doctorNamePhone          String? @db.VarChar(180)
+  medicalAidDetails        String? @db.VarChar(180)
+
+  // Sections 6 & 8: Policies, declaration & signatures
+  feePolicyAccepted      Boolean   @default(false)
+  declarationAccepted    Boolean   @default(false)
+  medicalConsentAccepted Boolean   @default(false)
+  guardian1Signature     String    @default("") @db.VarChar(120)
+  guardian2Signature     String?   @db.VarChar(120)
+  signedAt               DateTime?
+  comments               String?   @db.Text
+
+  status    SubmissionStatus      @default(NEW)
+  createdAt DateTime              @default(now())
+  updatedAt DateTime              @default(now()) @updatedAt
+  documents ApplicationDocument[]
 
   @@index([createdAt])
+}
+
+model ApplicationDocument {
+  id            Int         @id @default(autoincrement())
+  applicationId Int
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  docType       String      @db.VarChar(50)
+  originalName  String      @db.VarChar(255)
+  mimeType      String      @db.VarChar(100)
+  sizeBytes     Int
+  storageKey    String      @db.VarChar(300)
+  uploadedAt    DateTime    @default(now())
+
+  @@index([applicationId])
 }
 
 // "Book a 15-Minute Zoom Consultation".

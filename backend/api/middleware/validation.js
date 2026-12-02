@@ -20,32 +20,45 @@ function text(body, key, label, { max = 200, required = true, min = 1 } = {}) {
   return value;
 }
 
-const email = (body, key = 'email', label = 'Email address') => {
-  const v = text(body, key, label, { max: 160 });
-  if (!EMAIL.test(v)) throw new HttpError(400, 'Please enter a valid email address.');
+const email = (body, key = 'email', label = 'Email address', { required = true } = {}) => {
+  const v = text(body, key, label, { max: 160, required });
+  if (!v) return null;
+  if (!EMAIL.test(v)) throw new HttpError(400, `Please enter a valid ${label.toLowerCase()}.`);
   return v.toLowerCase();
 };
 
-const phone = (body, key = 'phone', label = 'Phone number') => {
-  const v = text(body, key, label, { max: 30 });
-  if (!PHONE.test(v)) throw new HttpError(400, 'Please enter a valid phone or WhatsApp number.');
+const phone = (body, key = 'phone', label = 'Phone number', { required = true } = {}) => {
+  const v = text(body, key, label, { max: 30, required });
+  if (!v) return null;
+  if (!PHONE.test(v)) throw new HttpError(400, `Please enter a valid ${label.toLowerCase()}.`);
   return v;
 };
 
-function oneOf(body, key, label, options) {
-  const v = text(body, key, label, { max: 60 });
+function oneOf(body, key, label, options, { required = true } = {}) {
+  const v = text(body, key, label, { max: 60, required });
+  if (!v) return null;
   if (!options.includes(v)) throw new HttpError(400, `Please choose a valid ${label.toLowerCase()}.`);
   return v;
 }
 
-function date(body, key, label, { min, max } = {}) {
-  const v = text(body, key, label, { max: 10 });
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new HttpError(400, `${label} must be a date.`);
+function date(body, key, label, { min, max, required = true } = {}) {
+  const v = text(body, key, label, { max: 10, required });
+  if (!v) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new HttpError(400, `${label} must be a valid date.`);
   const d = new Date(`${v}T00:00:00Z`);
-  if (Number.isNaN(d.getTime())) throw new HttpError(400, `${label} must be a date.`);
+  if (Number.isNaN(d.getTime())) throw new HttpError(400, `${label} must be a valid date.`);
   if (min && d < min) throw new HttpError(400, `${label} is too early.`);
   if (max && d > max) throw new HttpError(400, `${label} is too late.`);
   return d;
 }
 
-module.exports = { HttpError, text, email, phone, oneOf, date };
+function bool(body, key, label, { mustBeTrue = false } = {}) {
+  const raw = body?.[key];
+  const value = raw === true || raw === 'true' || raw === 'yes' || raw === 1;
+  if (mustBeTrue && !value) {
+    throw new HttpError(400, `${label} must be accepted to continue.`);
+  }
+  return value;
+}
+
+module.exports = { HttpError, text, email, phone, oneOf, date, bool };
