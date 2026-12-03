@@ -53,6 +53,13 @@ portalApi.interceptors.response.use((r) => r, (err) => {
   }
   return Promise.reject(err)
 })
+// The admissions inbox for an admin signed in to the portal (same data as `admin` above, without the shared key).
+export const admissions = {
+  list: (type) => portalApi.get(`/admissions/${type}`).then((r) => r.data),
+  setStatus: (type, id, status) => portalApi.patch(`/admissions/${type}/${id}`, { status }).then((r) => r.data),
+  documentUrl: (appId, docId, download = false) => portalApi.get(`/admissions/applications/${appId}/documents/${docId}`, { params: download ? { download: 1 } : undefined }).then((r) => r.data),
+  counts: () => portalApi.get('/admissions/counts').then((r) => r.data),
+}
 export const portalError = (err) => err?.response?.data?.error || (err?.code === 'ECONNABORTED' ? 'The request took too long. Please try again.' : 'Something went wrong. Please check your connection and try again.')
 
 export default api

@@ -72,7 +72,11 @@ npm run dev                 # website on http://localhost:3020 (proxies /api to 
 
 Each submission is saved, emailed to `ADMISSIONS_EMAIL`, and confirmed to the parent by email. Without `BREVO_API_KEY` the emails print to the API console instead. Forms are rate-limited and have a hidden spam trap.
 
-Staff read submissions at `/admin` with the `ADMIN_API_KEY`, and mark each one New, Contacted, Enrolled or Closed.
+The enrollment application is a six-step form (student, history and health, guardians, fees, documents, declaration). Parents upload the birth certificate, guardians' IDs and passport photos (compulsory) and up to four other documents: PDF, JPG, PNG or WebP, 4 MB each, checked by their contents and not only their names. Files go to Cloudflare R2 (`AWS_*` variables in `.env.example`) and are opened only through links that expire after five minutes. Each application gets a reference such as `BHGA-2026-0012`.
+
+**Admissions inbox.** School admins see every application (with its documents), enquiry and consultation under *Admissions* in the admin portal (`/portal/admissions`), with a count of new ones on the menu and dashboard. They can search, filter by status, and mark each one New, Contacted, Enrolled or Closed. The same inbox is at `/admin` with the shared `ADMIN_API_KEY`.
+
+**Applications from earlier forms.** Applications sent before this form say which form they came from, and the inbox shows "Not asked on the earlier form" rather than a "No" the parent never gave. Applications from the November 2026 registration form kept their answers in an old `details` column and their files in a `RegistrationDocument` table; `npm run import:earlier-applications` (preview) and `-- --apply` copy them into the record and move the files to R2. It only fills empty fields, deletes nothing, and skips what it has already done. It has been run on the production database.
 
 ## Edubridge portals and live classes
 

@@ -180,7 +180,7 @@ export const curricula = ['CAPS', 'IEB', 'Cambridge', 'Home Education']
 export const applicationCurricula = ['CAPS', 'IEB', 'Cambridge', 'Home Ed']
 export const gradeOptions = ['Grade R', ...Array.from({ length: 10 }, (_, i) => `Grade ${i + 1}`)]
 export const startOptions = ['Immediate', 'Next Term', 'Next Academic Year']
-export const academicYears = ['2025 / 2026', '2026 / 2027', '2027 / 2028', '2028 / 2029']
+export const academicYears = ['2026 / 2027', '2027 / 2028', '2028 / 2029']
 export const genders = ['Male', 'Female']
 export const relationships = ['Mother', 'Father', 'Guardian', 'Other']
 
@@ -205,7 +205,8 @@ export const bankingDetails = {
   branchCode: '198765',
   accountType: 'CA',
   paymentReferenceHint: 'Student Full Name + Grade',
-  popEmail: 'admissions@bhga.co.za',
+  // The school's admissions inbox (bhga.co.za has no mail server).
+  popEmail: 'bethelhouseofgodacademy@gmail.com',
 }
 
 export const paymentPolicy = {
@@ -260,7 +261,7 @@ export const applicationDocuments = [
   {
     key: 'proof_of_payment',
     label: 'Proof of Payment for R1,000 Registration Fee & Tuition',
-    hint: 'Optional at submission — upload now if paid, or email to admissions@bhga.co.za later (up to 2 files)',
+    hint: 'Optional at submission — upload now if paid, or email it to us later (up to 2 files)',
     required: false,
     maxFiles: 2,
   },

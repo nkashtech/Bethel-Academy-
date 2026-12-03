@@ -34,6 +34,9 @@ model Enquiry {
 model Application {
   id            Int    @id @default(autoincrement())
   referenceCode String? @unique @db.VarChar(32)
+  // Which form it came from: "full" (this one), "registration-v1" (Nov 2026 form, imported from its saved
+  // answers), or "basic" (the first short form). Older forms did not ask every question shown in the inbox.
+  formVersion   String  @default("full") @db.VarChar(20)
 
   // Enrollment header
   academicYear String @default("2026 / 2027") @db.VarChar(20)

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { CalendarDays, ClipboardCheck, Home, KeyRound, LogOut, Menu, MessageSquare, Moon, Settings, Sun, Users, Video, X } from 'lucide-react'
+import { CalendarDays, ClipboardCheck, Home, Inbox, KeyRound, LogOut, Menu, MessageSquare, Moon, Settings, Sun, Users, Video, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Crest } from '../components/ui'
 import { useTheme } from '../components/theme'
-import { portalApi } from '../services/api'
+import { admissions, portalApi } from '../services/api'
 import { useAuth } from './auth'
 import { LangSwitch, useLang } from './lang'
 
@@ -18,7 +18,7 @@ function links(role, L) {
   if (role === 'LEARNER') return [home, timetable, messages, { to: '/join', label: L('Join with a code', 'Rejoindre avec un code'), icon: KeyRound }, settings]
   if (role === 'PARENT') return [home, timetable, messages, settings]
   if (role === 'TEACHER') return [home, timetable, messages, { to: '/portal/classes', label: L('Lesson planner', 'Planificateur'), icon: Video }, { to: '/portal/attendance', label: L('Attendance', 'Présences'), icon: ClipboardCheck }, settings]
-  return [home, messages, { to: '/portal/classes', label: L('Master timetable', 'Emploi du temps général'), icon: CalendarDays }, { to: '/portal/attendance', label: L('Attendance', 'Présences'), icon: ClipboardCheck }, { to: '/portal/people', label: L('People', 'Personnes'), icon: Users }, settings]
+  return [home, { to: '/portal/admissions', label: L('Admissions', 'Admissions'), icon: Inbox, badge: 'admissions' }, messages, { to: '/portal/classes', label: L('Master timetable', 'Emploi du temps général'), icon: CalendarDays }, { to: '/portal/attendance', label: L('Attendance', 'Présences'), icon: ClipboardCheck }, { to: '/portal/people', label: L('People', 'Personnes'), icon: Users }, settings]
 }
 
 export default function PortalLayout() {
@@ -39,6 +39,17 @@ export default function PortalLayout() {
     window.addEventListener('bhga:unread', load)
     return () => { stop = true; clearInterval(id); window.removeEventListener('bhga:unread', load) }
   }, [pathname])
+  // Admins: new applications, enquiries and consultation requests from the website.
+  const [fresh, setFresh] = useState(0)
+  useEffect(() => {
+    if (user.role !== 'ADMIN') return undefined
+    let stop = false
+    const load = () => admissions.counts().then((c) => { if (!stop) setFresh(c.total) }).catch(() => {})
+    load()
+    window.addEventListener('bhga:admissions', load)
+    return () => { stop = true; window.removeEventListener('bhga:admissions', load) }
+  }, [pathname, user.role])
+  const badges = { messages: unread, admissions: fresh }
   const dark = theme === 'dark' || (theme === 'system' && document.documentElement.classList.contains('dark'))
 
   const saveLang = (language) => portalApi.patch('/auth/me', { language }).then(({ data }) => setUser(data.user)).catch(() => {})
@@ -50,7 +61,7 @@ export default function PortalLayout() {
       {links(user.role, L).map((l) => (
         <NavLink key={l.to} to={l.to} end={l.end} className={({ isActive }) => `flex items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] font-medium transition ${isActive ? 'bg-gold text-[#0F2438]' : 'text-white/75 hover:bg-white/10 hover:text-white'}`}>
           <l.icon size={18} /><span className="flex-1">{l.label}</span>
-          {l.badge && unread > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#DC2626] px-1.5 text-[11px] font-bold text-white" aria-label={`${unread} unread`}>{unread}</span>}
+          {badges[l.badge] > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#DC2626] px-1.5 text-[11px] font-bold text-white" aria-label={l.badge === 'messages' ? `${badges[l.badge]} unread` : `${badges[l.badge]} new`}>{badges[l.badge]}</span>}
         </NavLink>
       ))}
     </nav>
@@ -86,7 +97,7 @@ export default function PortalLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 border-b border-line bg-canvas/85 backdrop-blur-xl">
           <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
-            <button className="relative grid h-10 w-10 place-items-center rounded-full border border-line lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={18} />{unread > 0 && <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-[#DC2626]" />}</button>
+            <button className="relative grid h-10 w-10 place-items-center rounded-full border border-line lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu size={18} />{unread + fresh > 0 && <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-[#DC2626]" />}</button>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[14px] font-semibold text-royal-ink">{user.name}</p>
               <p className="truncate text-[12px] text-ink-muted">{L(en, fr)}</p>

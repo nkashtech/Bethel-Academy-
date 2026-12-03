@@ -115,6 +115,17 @@ async function uploadDocument({ buffer, mimeType, originalName, docType }) {
   return { ...meta, token: signUploadToken(meta) };
 }
 
+// Stores a file at a key chosen by the caller (used to bring in documents from the earlier form).
+async function putObject({ storageKey, buffer, mimeType, originalName }) {
+  await getClient().send(new PutObjectCommand({
+    Bucket: process.env.AWS_BUCKET,
+    Key: storageKey,
+    Body: buffer,
+    ContentType: mimeType,
+    ContentDisposition: `inline; filename="${sanitizeFilename(originalName).replace(/"/g, '')}"`,
+  }));
+}
+
 async function getSignedDownloadUrl(storageKey, originalName = 'document', expiresIn = 300, { download = false } = {}) {
   const safeName = sanitizeFilename(originalName).replace(/"/g, '');
   const disposition = download ? 'attachment' : 'inline';
@@ -139,6 +150,8 @@ module.exports = {
   MAX_FILE_BYTES,
   ALLOWED_TYPES,
   uploadDocument,
+  putObject,
+  sanitizeFilename,
   verifyUploadToken,
   getSignedDownloadUrl,
   deleteDocument,

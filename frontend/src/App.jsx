@@ -31,6 +31,7 @@ const Timetable = page(() => import('./pages/portal/Timetable'))
 const Classes = page(() => import('./pages/portal/Classes'))
 const Attendance = page(() => import('./pages/portal/Attendance'))
 const People = page(() => import('./pages/portal/People'))
+const PortalAdmissions = page(() => import('./pages/portal/Admissions'))
 const Settings = page(() => import('./pages/portal/Settings'))
 const Messages = page(() => import('./pages/portal/Messages'))
 const Join = page(() => import('./pages/portal/Join'))
@@ -113,6 +114,7 @@ export default function App() {
           <Route path="attendance" element={<RequireAuth roles={['TEACHER', 'ADMIN']}><Lazy><Attendance /></Lazy></RequireAuth>} />
           <Route path="attendance/:id" element={<RequireAuth roles={['TEACHER', 'ADMIN']}><Lazy><Attendance /></Lazy></RequireAuth>} />
           <Route path="people" element={<RequireAuth roles={['ADMIN']}><Lazy><People /></Lazy></RequireAuth>} />
+          <Route path="admissions" element={<RequireAuth roles={['ADMIN']}><Lazy><PortalAdmissions /></Lazy></RequireAuth>} />
         </Route>
       </Routes>
     </>

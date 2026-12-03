@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { CheckCircle2, Circle, Copy } from 'lucide-react'
-import { portalApi, portalError } from '../../services/api'
+import { admissions, portalApi, portalError } from '../../services/api'
 import { useAuth } from '../../portal/auth'
 import { useLang } from '../../portal/lang'
 import { sastDay, sastLong, slot } from '../../portal/time'
@@ -86,15 +86,20 @@ function StaffHome({ user, d }) {
     L('Opening prayer or devotion ready', 'Prière ou méditation d’ouverture prête'),
   ]
   const [done, setDone] = useState([])
+  const [fresh, setFresh] = useState(null)
+  useEffect(() => { if (admin) admissions.counts().then(setFresh).catch(() => {}) }, [admin])
   return (
     <>
       <Header title={admin ? L('Administrative workspace', 'Espace administratif') : `${L('Welcome back', 'Bon retour')}, ${user.name}`} />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={`grid gap-4 sm:grid-cols-2 ${admin ? 'xl:grid-cols-5' : 'xl:grid-cols-4'}`}>
         {admin ? (
           <>
             <Stat label={L('Active learners', 'Élèves actifs')} value={d.people?.LEARNER || 0} />
             <Stat label={L('Teaching staff', 'Enseignants')} value={d.people?.TEACHER || 0} />
             <Stat label={L('Live right now', 'En direct')} value={d.liveNow} tone="gold" />
+            <Link to="/portal/admissions" className="block rounded-3xl transition hover:-translate-y-0.5" aria-label={L('Open admissions', 'Ouvrir les admissions')}>
+              <Stat label={L('New from the website', 'Nouveau sur le site')} value={fresh ? fresh.total : '—'} tone={fresh?.total ? 'gold' : 'royal'} />
+            </Link>
           </>
         ) : (
           <>

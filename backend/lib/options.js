@@ -29,7 +29,7 @@ const TIMES = ['Morning (08:00 – 12:00)', 'Afternoon (12:00 – 16:00)'];
 const GENDERS = ['Male', 'Female'];
 const RELATIONSHIPS = ['Mother', 'Father', 'Guardian', 'Other'];
 
-const ACADEMIC_YEARS = ['2025 / 2026', '2026 / 2027', '2027 / 2028', '2028 / 2029'];
+const ACADEMIC_YEARS = ['2026 / 2027', '2027 / 2028', '2028 / 2029'];
 
 const DOCUMENT_TYPES = {
   birth_certificate: {
@@ -75,7 +75,8 @@ const BANKING = {
   accountNumber: '1238205909',
   branchCode: '198765',
   accountType: 'CA',
-  popEmail: 'admissions@bhga.co.za',
+  // Proof of payment goes to the admissions inbox (bhga.co.za has no mail server).
+  popEmail: process.env.ADMISSIONS_EMAIL || 'bethelhouseofgodacademy@gmail.com',
 };
 
 module.exports = {

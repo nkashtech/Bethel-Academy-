@@ -59,7 +59,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 function defaultAcademicYear() {
   const y = new Date().getFullYear()
   const candidate = `${y} / ${y + 1}`
-  return academicYears.includes(candidate) ? candidate : academicYears[1]
+  return academicYears.includes(candidate) ? candidate : academicYears[0]
 }
 
 function todayFormatted() {
@@ -621,6 +621,8 @@ export default function EnrollmentApplicationForm() {
                 key={s.id}
                 type="button"
                 disabled={!reachable}
+                aria-current={active ? 'step' : undefined}
+                aria-label={`Step ${s.id} of ${STEPS.length}: ${s.title}${completed ? ' (done)' : ''}`}
                 onClick={() => jumpTo(s.id)}
                 className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-xs font-semibold transition ${
                   active
