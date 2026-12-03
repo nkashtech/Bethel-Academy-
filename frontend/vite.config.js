@@ -11,6 +11,7 @@ export default defineConfig({
   server: {
     port: 3020,
     host: true,
-    proxy: { '/api': { target: 'http://localhost:3021', changeOrigin: true } },
+    // API_PROXY points the dev proxy at another port, e.g. when :3021 is taken.
+    proxy: { '/api': { target: process.env.API_PROXY || 'http://localhost:3021', changeOrigin: true } },
   },
 })

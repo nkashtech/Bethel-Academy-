@@ -37,4 +37,22 @@ export const admin = {
     }).then((r) => r.data),
 }
 
+// The Edubridge portals: the sign-in token rides on every request.
+export const TOKEN_KEY = 'bhgaToken'
+export const portalApi = axios.create({ baseURL: API_URL, timeout: 20000 })
+portalApi.interceptors.request.use((config) => {
+  const token = localStorage.getItem(TOKEN_KEY)
+  if (token) config.headers.Authorization = `Bearer ${token}`
+  return config
+})
+portalApi.interceptors.response.use((r) => r, (err) => {
+  // A sign-in that expired or was switched off: back to the sign-in page.
+  if (err?.response?.status === 401 && localStorage.getItem(TOKEN_KEY) && !err.config?.url?.startsWith('/auth/')) {
+    localStorage.removeItem(TOKEN_KEY)
+    window.dispatchEvent(new Event('bhga:signed-out'))
+  }
+  return Promise.reject(err)
+})
+export const portalError = (err) => err?.response?.data?.error || (err?.code === 'ECONNABORTED' ? 'The request took too long. Please try again.' : 'Something went wrong. Please check your connection and try again.')
+
 export default api

@@ -1,7 +1,7 @@
 {
   "name": "bhga-website-backend",
   "version": "1.0.0",
-  "description": "Bethel House of God Academy website API: admission enquiries, applications and consultation bookings",
+  "description": "Bethel House of God Academy API: admissions forms, Edubridge portals and live classes",
   "main": "api/index.js",
   "type": "commonjs",
   "scripts": {
@@ -13,18 +13,22 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
-    "test": "node --test tests/"
+    "test": "node --test tests/*.test.js",
+    "create-user": "node scripts/create-user.js",
+    "db:seed:demo": "node scripts/seed-demo.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1183.0",
     "@aws-sdk/s3-request-presigner": "^3.1183.0",
     "@prisma/client": "5.22.0",
     "@vercel/functions": "3.11.0",
+    "bcryptjs": "^2.4.3",
     "cors": "2.8.5",
     "dotenv": "16.4.7",
     "express": "4.21.2",
     "express-rate-limit": "7.4.1",
     "helmet": "7.2.0",
+    "jsonwebtoken": "^9.0.2",
     "morgan": "1.10.0",
     "multer": "^2.5.0"
   },

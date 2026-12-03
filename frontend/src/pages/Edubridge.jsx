@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { CalendarDays, CheckCircle2, PlayCircle } from 'lucide-react'
 import { edubridge, photos } from '../content/site'
 import { CtaBand, Icon, PageHero, Reveal, SectionHead } from '../components/ui'
@@ -43,7 +44,12 @@ function DashboardMock() {
 export default function Edubridge() {
   return (
     <>
-      <PageHero eyebrow="Our learning platform" title={edubridge.title} subtitle={edubridge.subtitle} crumb="Edubridge E-Learning" photo={photos.girlLaptop} />
+      <PageHero eyebrow="Our learning platform" title={edubridge.title} subtitle={edubridge.subtitle} crumb="Edubridge E-Learning" photo={photos.girlLaptop}>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link to="/login" className="btn-gold">Sign in to Edubridge</Link>
+          <Link to="/live" className="btn-outline-light">See live classes</Link>
+        </div>
+      </PageHero>
 
       <section className="overflow-hidden py-24">
         <div className="wrap grid items-center gap-14 lg:grid-cols-2">

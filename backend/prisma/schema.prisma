@@ -144,3 +144,214 @@ model Consultation {
 
   @@index([createdAt])
 }
+
+// ---------------------------------------------------------------------------
+// Edubridge portals and live classes.
+// ---------------------------------------------------------------------------
+
+enum Role {
+  LEARNER
+  TEACHER
+  PARENT
+  ADMIN
+}
+
+enum ClassStatus {
+  SCHEDULED
+  LIVE
+  ENDED
+  CANCELLED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  ABSENT
+}
+
+// One account per person. Learners carry their phase and their guardian's email, which links them to the parent's account.
+model User {
+  id                Int       @id @default(autoincrement())
+  role              Role
+  name              String    @db.VarChar(120)
+  email             String    @unique @db.VarChar(160)
+  passwordHash      String    @db.VarChar(100)
+  phase             String?   @db.VarChar(30)
+  grade             String?   @db.VarChar(20)
+  guardianEmail     String?   @db.VarChar(160)
+  language          String    @default("en") @db.VarChar(2)
+  lowData           Boolean   @default(false)
+  captions          Boolean   @default(false)
+  active            Boolean   @default(true)
+  conductAcceptedAt DateTime?
+  // Bumped on password change or reset, so older sign-ins stop working.
+  tokenVersion      Int       @default(0)
+  resetTokenHash    String?   @db.VarChar(64)
+  resetExpiresAt    DateTime?
+  lastLoginAt       DateTime?
+  createdAt         DateTime  @default(now())
+
+  teaching     LiveClass[]
+  participants LiveParticipant[]
+  messages     Message[]
+
+  @@index([role])
+  @@index([guardianEmail])
+}
+
+// A scheduled live lesson. Learners of its phase see it in their timetable; anyone signed in with the code can join.
+model LiveClass {
+  id                    Int         @id @default(autoincrement())
+  code                  String      @unique @db.VarChar(8)
+  title                 String      @db.VarChar(160)
+  subject               String      @db.VarChar(80)
+  syllabusCode          String?     @db.VarChar(10)
+  phase                 String      @db.VarChar(30)
+  description           String?     @db.Text
+  teacherId             Int
+  startsAt              DateTime
+  durationMin           Int         @default(60)
+  status                ClassStatus @default(SCHEDULED)
+  startedAt             DateTime?
+  endedAt               DateTime?
+  chatOpen              Boolean     @default(true)
+  attendancePublishedAt DateTime?
+  createdAt             DateTime    @default(now())
+
+  teacher      User              @relation(fields: [teacherId], references: [id])
+  participants LiveParticipant[]
+  messages     LiveMessage[]
+  polls        LivePoll[]
+  captions     LiveCaption[]
+
+  @@index([startsAt])
+  @@index([teacherId, startsAt])
+  @@index([phase, startsAt])
+}
+
+// Someone in (or expected in) a class: time in the room, raised hand, permission to speak, and the attendance mark.
+model LiveParticipant {
+  id           Int               @id @default(autoincrement())
+  liveClassId  Int
+  userId       Int
+  displayName  String            @db.VarChar(120)
+  firstJoinAt  DateTime?
+  joinedAt     DateTime?
+  lastSeenAt   DateTime?
+  leftAt       DateTime?
+  seconds      Int               @default(0)
+  handRaisedAt DateTime?
+  canSpeak     Boolean           @default(false)
+  audioOnly    Boolean           @default(false)
+  removed      Boolean           @default(false)
+  status       AttendanceStatus?
+  markedById   Int?
+
+  liveClass LiveClass @relation(fields: [liveClassId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@unique([liveClassId, userId])
+}
+
+// Connection details passed between the teacher's browser and a learner's while they connect.
+model LiveSignal {
+  id          Int      @id @default(autoincrement())
+  liveClassId Int
+  fromId      Int
+  toId        Int
+  kind        String   @db.VarChar(10)
+  payload     String   @db.MediumText
+  createdAt   DateTime @default(now())
+
+  @@index([liveClassId, toId, id])
+}
+
+// Class chat. A private message is a question only the teacher sees.
+model LiveMessage {
+  id          Int       @id @default(autoincrement())
+  liveClassId Int
+  userId      Int
+  name        String    @db.VarChar(120)
+  body        String    @db.VarChar(500)
+  private     Boolean   @default(false)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  liveClass LiveClass @relation(fields: [liveClassId], references: [id], onDelete: Cascade)
+
+  @@index([liveClassId, id])
+}
+
+model LivePoll {
+  id          Int      @id @default(autoincrement())
+  liveClassId Int
+  question    String   @db.VarChar(300)
+  options     Json
+  correct     Int?
+  open        Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  liveClass LiveClass  @relation(fields: [liveClassId], references: [id], onDelete: Cascade)
+  votes     LiveVote[]
+
+  @@index([liveClassId])
+}
+
+model LiveVote {
+  id     Int @id @default(autoincrement())
+  pollId Int
+  userId Int
+  choice Int
+
+  poll LivePoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, userId])
+}
+
+// Live captions of the teacher's speech, kept as the class transcript.
+model LiveCaption {
+  id          Int      @id @default(autoincrement())
+  liveClassId Int
+  text        String   @db.VarChar(1000)
+  createdAt   DateTime @default(now())
+
+  liveClass LiveClass @relation(fields: [liveClassId], references: [id], onDelete: Cascade)
+
+  @@index([liveClassId, id])
+}
+
+// ---------------------------------------------------------------------------
+// Messages: one-to-one conversations between learners, parents and staff.
+// ---------------------------------------------------------------------------
+
+// A conversation between two people; aId is always the smaller user id, so each pair has one conversation.
+// aReadId / bReadId: the last message each side has seen.
+model Conversation {
+  id            Int      @id @default(autoincrement())
+  aId           Int
+  bId           Int
+  aReadId       Int      @default(0)
+  bReadId       Int      @default(0)
+  lastMessageAt DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  messages Message[]
+
+  @@unique([aId, bId])
+  @@index([aId, lastMessageAt])
+  @@index([bId, lastMessageAt])
+}
+
+model Message {
+  id             Int       @id @default(autoincrement())
+  conversationId Int
+  senderId       Int
+  body           String    @db.Text
+  deletedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id])
+
+  @@index([conversationId, id])
+}
