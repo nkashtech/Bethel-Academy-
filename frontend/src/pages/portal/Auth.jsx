@@ -164,19 +164,27 @@ export function Reset() {
   const { signedIn } = useAuth()
   const navigate = useNavigate()
   const [params] = useSearchParams()
+  // ?welcome=1: an invitation from the school (first password), not a forgotten one.
+  const welcome = params.get('welcome') === '1'
   const [password, setPassword] = useState('')
+  const [again, setAgain] = useState('')
   const [busy, submit] = useSubmit(async () => {
-    const { data } = await portalApi.post('/auth/reset', { token: params.get('token'), password })
+    if (password !== again) { toast.error(L('The two passwords are different.', 'Les deux mots de passe diffèrent.')); return }
+    const { data } = await portalApi.post('/auth/reset', { token: params.get('token'), password, welcome })
     signedIn(data)
-    toast.success(L('Password changed', 'Mot de passe modifié'))
+    toast.success(welcome ? L(`Welcome, ${data.user.name}!`, `Bienvenue, ${data.user.name} !`) : L('Password changed', 'Mot de passe modifié'))
     navigate('/portal', { replace: true })
   })
   return (
     <Shell>
-      <Bi en="Choose a new password" fr="Nouveau mot de passe" className="font-serif text-4xl font-semibold text-royal-ink" />
+      {welcome
+        ? <Bi en="Welcome to Edubridge" fr="Bienvenue sur Edubridge" className="font-serif text-4xl font-semibold text-royal-ink" />
+        : <Bi en="Choose a new password" fr="Nouveau mot de passe" className="font-serif text-4xl font-semibold text-royal-ink" />}
+      {welcome && <p className="mt-3 text-[14px] text-ink-soft">{L('Bethel House of God Academy has set up your account. Choose a password to sign in; you will use it with your email address from now on.', 'L’académie a créé votre compte. Choisissez un mot de passe pour vous connecter.')}</p>}
       <form onSubmit={submit} className="mt-6 space-y-4">
-        <Field label={L('New password', 'Nouveau mot de passe')} required hint={L('At least 8 characters', 'Au moins 8 caractères')}><input className="input" type="password" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="new-password" /></Field>
-        <button className="btn-gold w-full" disabled={busy}>{L('Save and sign in', 'Enregistrer')}</button>
+        <Field label={welcome ? L('Choose a password', 'Choisissez un mot de passe') : L('New password', 'Nouveau mot de passe')} required hint={L('At least 8 characters', 'Au moins 8 caractères')}><input className="input" type="password" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="new-password" /></Field>
+        <Field label={L('Type it again', 'Confirmez')} required><input className="input" type="password" minLength={8} value={again} onChange={(e) => setAgain(e.target.value)} required autoComplete="new-password" /></Field>
+        <button className="btn-gold w-full" disabled={busy}>{welcome ? L('Save and open Edubridge', 'Enregistrer et entrer') : L('Save and sign in', 'Enregistrer')}</button>
       </form>
     </Shell>
   )

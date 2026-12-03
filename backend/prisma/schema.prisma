@@ -116,6 +116,11 @@ model Application {
   updatedAt DateTime              @default(now()) @updatedAt
   documents ApplicationDocument[]
 
+  // Enrolment: the Edubridge accounts this application became.
+  enrolledAt    DateTime?
+  learnerUserId Int?
+  parentUserId  Int?
+
   @@index([createdAt])
 }
 
@@ -191,6 +196,8 @@ model User {
   tokenVersion      Int       @default(0)
   resetTokenHash    String?   @db.VarChar(64)
   resetExpiresAt    DateTime?
+  // Set when the school sends an invitation to choose a password (instead of a password typed by an admin).
+  invitedAt         DateTime?
   lastLoginAt       DateTime?
   createdAt         DateTime  @default(now())
 

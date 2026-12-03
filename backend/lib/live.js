@@ -85,7 +85,8 @@ function autoMark(c, part) {
 // from when they arrived. A mark the teacher set wins.
 async function register(c) {
   const [learners, parts] = await Promise.all([
-    prisma.user.findMany({ where: { role: 'LEARNER', active: true, phase: c.phase }, select: { id: true, name: true, grade: true, email: true, guardianEmail: true } }),
+    // Learners who had an account by the end of the class; anyone added later wasn't expected there.
+    prisma.user.findMany({ where: { role: 'LEARNER', active: true, phase: c.phase, createdAt: { lte: endOf(c) } }, select: { id: true, name: true, grade: true, email: true, guardianEmail: true } }),
     prisma.liveParticipant.findMany({ where: { liveClassId: c.id }, include: { user: { select: { id: true, name: true, role: true, grade: true, email: true, guardianEmail: true } } } }),
   ]);
   const rows = new Map(learners.map((u) => [u.id, { user: u, part: null }]));
@@ -106,7 +107,9 @@ async function history(learner, { publishedOnly = false, days = 90 } = {}) {
   const mine = new Map(parts.map((p) => [p.liveClassId, p]));
   const classes = await prisma.liveClass.findMany({
     where: {
-      status: 'ENDED', startsAt: { gte: since }, OR: [{ phase: learner.phase || '-' }, { id: { in: parts.map((p) => p.liveClassId) } }],
+      // Their phase's classes since they had an account (a learner is not absent from a class held before they
+      // joined), plus any other class they actually came to.
+      status: 'ENDED', startsAt: { gte: since }, OR: [{ phase: learner.phase || '-', ...(learner.createdAt ? { startsAt: { gte: learner.createdAt } } : {}) }, { id: { in: parts.map((p) => p.liveClassId) } }],
       ...(publishedOnly ? { attendancePublishedAt: { not: null } } : {}),
     },
     include: { teacher: { select: { id: true, name: true } } },

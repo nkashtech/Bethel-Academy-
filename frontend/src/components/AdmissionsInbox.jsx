@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { Download, ExternalLink, Eye, FileText, Info, Loader2, RefreshCw, Search, X } from 'lucide-react'
+import { Check, Copy, Download, ExternalLink, Eye, FileText, GraduationCap, Info, Loader2, RefreshCw, Search, X } from 'lucide-react'
 import { errorText } from '../services/api'
-import { applicationDocuments, pathways } from '../content/site'
+import { applicationDocuments, gradeOptions, pathways } from '../content/site'
 
 // What parents send from the website: applications (with their documents), enquiries and consultations.
 // Used by the key-protected /admin page and by the admin portal; `client` says how to reach the API:
-//   { list(type), setStatus(type, id, status), documentUrl(appId, docId, download) }
+//   { list(type), setStatus(type, id, status), documentUrl(appId, docId, download), enrol?(appId, body) }
+// enrol is only there for an admin signed in to the portal: it creates the family's Edubridge accounts.
 const TABS = [
   { id: 'applications', en: 'Applications', fr: 'Candidatures' },
   { id: 'enquiries', en: 'Enquiries', fr: 'Demandes' },
@@ -47,7 +49,86 @@ function Section({ title, children }) {
   )
 }
 
-function ApplicationDrawer({ app, client, onClose, L }) {
+function CopyLink({ invite, who, L }) {
+  const [copied, setCopied] = useState(false)
+  if (!invite) return null
+  const copy = () => navigator.clipboard?.writeText(invite.link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000) })
+  return (
+    <div className="mt-2">
+      <p className="text-[12px] font-semibold text-ink-soft">{who}</p>
+      <div className="mt-1 flex items-center gap-2">
+        <input readOnly className="input !py-1.5 font-mono text-[12px]" value={invite.link} onFocus={(e) => e.target.select()} aria-label={`${who}: invitation link`} />
+        <button type="button" onClick={copy} className="btn-outline btn-sm shrink-0">{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? L('Copied', 'Copié') : L('Copy', 'Copier')}</button>
+      </div>
+    </div>
+  )
+}
+
+// Turning an accepted application into Edubridge accounts for the learner and the parent.
+function Enrolment({ app, client, L, onEnrolled }) {
+  const [email, setEmail] = useState('')
+  const [grade, setGrade] = useState(app.targetGrade || '')
+  const [phase, setPhase] = useState(app.pathway || '')
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState(null)
+  const people = (id) => `/portal/people?open=${id}`
+
+  if (result || app.enrolledAt) {
+    return (
+      <section className="rounded-2xl border border-[#86EFAC] bg-[#F0FDF4] p-4 text-[14px] text-royal-ink dark:bg-[#052e16]/30">
+        <p className="flex items-center gap-2 font-semibold"><GraduationCap size={17} className="text-[#166534]" />{L(`Enrolled${app.enrolledAt ? ` on ${new Date(app.enrolledAt).toLocaleDateString('en-ZA', { dateStyle: 'medium' })}` : ''}`, 'Inscrit')}</p>
+        {client.enrol ? (
+          <p className="mt-1">
+            <Link to={people(app.learnerUserId)} className="font-semibold text-royal-text underline">{L('Learner account', 'Compte élève')}</Link>
+            {' · '}
+            <Link to={people(app.parentUserId)} className="font-semibold text-royal-text underline">{L('Parent account', 'Compte parent')}</Link>
+          </p>
+        ) : <p className="mt-1 text-ink-soft">{L('The learner and parent accounts are under People in the admin portal.', 'Comptes sous Personnes.')}</p>}
+        {result && (
+          <div className="mt-3 rounded-xl bg-surface p-3">
+            <p className="text-[13px] text-ink-soft">{L('Invitations were emailed. If one does not arrive, send the link another way (WhatsApp, SMS). Each works for 7 days, once.', 'Invitations envoyées. Sinon, partagez le lien autrement.')}</p>
+            <CopyLink invite={result.invites.learner} who={`${result.learner.name} (${result.learner.email})`} L={L} />
+            {result.invites.parent
+              ? <CopyLink invite={result.invites.parent} who={`${result.parent.name} (${result.parent.email})`} L={L} />
+              : <p className="mt-2 text-[12px] text-ink-muted">{L(`${result.parent.name} already uses Edubridge: the new learner now shows in their parent account, and they were told by email.`, 'Le parent a déjà un compte.')}</p>}
+          </div>
+        )}
+      </section>
+    )
+  }
+  if (!client.enrol || app.status === 'CLOSED') return null
+  const submit = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      const r = await client.enrol(app.id, { learnerEmail: email, grade, phase })
+      setResult(r)
+      onEnrolled(r.application)
+      toast.success(L(`${app.studentName} is enrolled.`, `${app.studentName} est inscrit.`))
+    } catch (err) { toast.error(errorText(err)) } finally { setBusy(false) }
+  }
+  return (
+    <form onSubmit={submit} className="rounded-2xl border border-gold/60 bg-gold-cream p-4">
+      <p className="flex items-center gap-2 font-semibold text-royal-ink"><GraduationCap size={17} className="text-gold-deep" />{L('Enrol this learner', 'Inscrire cet élève')}</p>
+      <p className="mt-1 text-[13px] text-ink-soft">{L(`Creates the learner's Edubridge account and links it to the parent account for ${app.parentName} (${app.email}), creating that too if the family has none yet. Marks the application Enrolled and emails an invitation to choose a password.`, `Crée le compte élève, le lie au compte parent (créé si besoin) et envoie les invitations.`)}</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        <label className="block text-[13px] sm:col-span-3"><span className="font-semibold text-royal-ink">{L("Learner's own email", 'E-mail de l’élève')} *</span>
+          <input className="input mt-1" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder={L('The learner signs in with this', 'L’élève se connecte avec')} />
+          <span className="mt-1 block text-[12px] text-ink-muted">{L("It must be different from the parent's. Younger learners can use a family address the parent can open.", 'Différent de celui du parent.')}</span>
+        </label>
+        <label className="block text-[13px]"><span className="font-semibold text-royal-ink">{L('Grade', 'Classe')}</span>
+          <select className="input mt-1" value={grade} onChange={(e) => setGrade(e.target.value)} required><option value="" disabled>{L('Choose…', 'Choisir…')}</option>{gradeOptions.map((g) => <option key={g}>{g}</option>)}</select>
+        </label>
+        <label className="block text-[13px] sm:col-span-2"><span className="font-semibold text-royal-ink">{L('Academic track', 'Parcours')}</span>
+          <select className="input mt-1" value={phase} onChange={(e) => setPhase(e.target.value)} required><option value="" disabled>{L('Choose…', 'Choisir…')}</option>{pathways.map((x) => <option key={x.id} value={x.id}>{x.phase} · {x.short}</option>)}</select>
+        </label>
+      </div>
+      <button className="btn-gold btn-sm mt-3" disabled={busy}>{busy ? <Loader2 size={14} className="animate-spin" /> : <GraduationCap size={14} />}{L('Enrol and send invitations', 'Inscrire et inviter')}</button>
+    </form>
+  )
+}
+
+function ApplicationDrawer({ app, client, onClose, L, onEnrolled }) {
   const [openingDoc, setOpeningDoc] = useState(null)
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose() }
@@ -98,6 +179,7 @@ function ApplicationDrawer({ app, client, onClose, L }) {
         </div>
 
         <div className="flex-1 space-y-6 overflow-y-auto p-6">
+          <Enrolment key={app.id} app={app} client={client} L={L} onEnrolled={onEnrolled} />
           {FORMS[app.formVersion] && (
             <p className="flex items-start gap-2 rounded-2xl bg-gold-cream px-4 py-3 text-[13px] text-royal-ink"><Info size={16} className="mt-0.5 shrink-0 text-gold-deep" />{FORMS[app.formVersion]}</p>
           )}
@@ -248,11 +330,11 @@ const columns = (open) => ({
 // Words a search can match, per kind of submission.
 const haystack = (r) => [r.referenceCode, r.studentName, r.parentName, r.name, r.email, r.phone, r.targetGrade, r.grade].filter(Boolean).join(' ').toLowerCase()
 
-export default function AdmissionsInbox({ client, L = english, onUnauthorized, onChange }) {
+export default function AdmissionsInbox({ client, L = english, onUnauthorized, onChange, initialQuery = '' }) {
   const [tab, setTab] = useState('applications')
   const [rows, setRows] = useState(null)
   const [selected, setSelected] = useState(null)
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(initialQuery)
   const [status, setStatusFilter] = useState('')
 
   const load = async () => {
@@ -326,7 +408,12 @@ export default function AdmissionsInbox({ client, L = english, onUnauthorized, o
       </div>
       {rows && <p className="mt-2 text-[12px] text-ink-muted">{L(`${shown.length} of ${rows.length} shown`, `${shown.length} sur ${rows.length}`)}</p>}
 
-      {selected && <ApplicationDrawer app={selected} client={client} L={L} onClose={() => setSelected(null)} />}
+      {selected && (
+        <ApplicationDrawer
+          app={selected} client={client} L={L} onClose={() => setSelected(null)}
+          onEnrolled={(updated) => { setRows((rs) => rs.map((r) => (r.id === updated.id ? updated : r))); onChange?.() }}
+        />
+      )}
     </>
   )
 }

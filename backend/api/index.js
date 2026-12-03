@@ -14,6 +14,7 @@ const roomRoutes = require('./routes/room');
 const peopleRoutes = require('./routes/people');
 const messageRoutes = require('./routes/messages');
 const admissionRoutes = require('./routes/admissions');
+const overviewRoutes = require('./routes/overview');
 const { HttpError } = require('./middleware/validation');
 const { tokenUserId } = require('../lib/auth');
 
@@ -55,7 +56,7 @@ const portalLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 6000, standardH
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 // The portals and live classes come before the forms, so the forms' limit doesn't apply to them.
 app.use('/api/auth', (req, res, next) => (req.method === 'POST' ? authAddressLimit(req, res, () => authLimit(req, res, next)) : next()), authRoutes);
-app.use('/api', portalLimit, classRoutes, roomRoutes, peopleRoutes, messageRoutes, admissionRoutes);
+app.use('/api', portalLimit, classRoutes, roomRoutes, peopleRoutes, messageRoutes, admissionRoutes, overviewRoutes);
 app.use('/api', (req, res, next) => {
   if (req.method !== 'POST') return next();
   if (req.path === '/applications/upload') return uploadLimit(req, res, next);

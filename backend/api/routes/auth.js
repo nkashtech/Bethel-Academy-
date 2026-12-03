@@ -68,10 +68,10 @@ router.post('/forgot', a.h(async (req, res) => {
 router.post('/reset', a.h(async (req, res) => {
   const token = typeof req.body?.token === 'string' ? req.body.token : '';
   const user = token && await prisma.user.findFirst({ where: { resetTokenHash: a.sha256(token), resetExpiresAt: { gt: new Date() } } });
-  if (!user) throw new v.HttpError(400, 'This reset link has expired. Ask for a new one.');
+  if (!user) throw new v.HttpError(400, req.body?.welcome ? 'This invitation link has expired or was already used. Ask the school to send a new one, or sign in if you already chose a password.' : 'This reset link has expired. Ask for a new one.');
   const updated = await prisma.user.update({
     where: { id: user.id },
-    data: { passwordHash: await a.hashPassword(a.password(req.body)), resetTokenHash: null, resetExpiresAt: null, tokenVersion: { increment: 1 } },
+    data: { passwordHash: await a.hashPassword(a.password(req.body)), resetTokenHash: null, resetExpiresAt: null, tokenVersion: { increment: 1 }, lastLoginAt: new Date() },
   });
   res.json({ token: a.signToken(updated), user: a.userView(updated) });
 }));
