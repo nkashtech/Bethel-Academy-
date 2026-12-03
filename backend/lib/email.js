@@ -71,4 +71,12 @@ async function sendAll(staff, parent) {
   results.filter((r) => r.status === 'rejected').forEach((r) => console.error('[email]', r.reason?.message || r.reason));
 }
 
-module.exports = { layout, rows, notify, esc };
+// One-off emails to portal users (password resets, absence alerts). Sent after the reply, like notify.
+function deliver(...messages) {
+  const job = Promise.allSettled(messages.filter(Boolean).map(send))
+    .then((results) => results.filter((r) => r.status === 'rejected').forEach((r) => console.error('[email]', r.reason?.message || r.reason)));
+  waitUntil(job);
+  return job;
+}
+
+module.exports = { layout, rows, notify, deliver, esc, site };

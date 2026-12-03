@@ -8,7 +8,13 @@ const rateLimit = require('express-rate-limit');
 
 const publicRoutes = require('./routes/public');
 const adminRoutes = require('./routes/admin');
+const authRoutes = require('./routes/auth');
+const classRoutes = require('./routes/classes');
+const roomRoutes = require('./routes/room');
+const peopleRoutes = require('./routes/people');
+const messageRoutes = require('./routes/messages');
 const { HttpError } = require('./middleware/validation');
+const { tokenUserId } = require('../lib/auth');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -28,14 +34,26 @@ app.use(helmet({
   },
 }));
 app.use(cors({ origin: allowedOrigins }));
-app.use(express.json({ limit: '50kb' }));
+// Connection details for the live room are larger than a form.
+app.use(express.json({ limit: '300kb' }));
 if (process.env.NODE_ENV !== 'test') app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
 // Forms: a family sends a handful at most. Admin: slows down key guessing.
 const formLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many submissions. Please wait a few minutes and try again.' } });
 const adminLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false });
+// Sign-in, registration and password resets: slows down password guessing. Counted per account, so a whole class
+// signing in from one school or mobile network is not blocked; a looser cap per address stops guessing across accounts.
+const tooMany = { error: 'Too many attempts. Please wait a few minutes and try again.' };
+const authLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false, message: tooMany, keyGenerator: (req) => `${req.ip}|${String(req.body?.email || '').trim().toLowerCase()}` });
+const authAddressLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false, message: tooMany });
+// The portals and live room check in every second or two. Counted per signed-in person, not per address: learners in
+// one school, one home or behind one mobile network share an address.
+const portalLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 6000, standardHeaders: true, legacyHeaders: false, keyGenerator: (req) => { const id = tokenUserId(req); return id ? `user:${id}` : req.ip; } });
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
+// The portals and live classes come before the forms, so the forms' limit doesn't apply to them.
+app.use('/api/auth', (req, res, next) => (req.method === 'POST' ? authAddressLimit(req, res, () => authLimit(req, res, next)) : next()), authRoutes);
+app.use('/api', portalLimit, classRoutes, roomRoutes, peopleRoutes, messageRoutes);
 app.use('/api', (req, res, next) => (req.method === 'POST' ? formLimit(req, res, next) : next()), publicRoutes);
 app.use('/api/admin', adminLimit, adminRoutes);
 app.use('/api', (req, res, next) => next(new HttpError(404, 'Not found.')));

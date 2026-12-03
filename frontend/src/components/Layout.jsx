@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { ArrowRight, ArrowUp, Clock, Mail, Menu, MessageCircle, Monitor, Moon, Phone, Sun, X } from 'lucide-react'
+import { ArrowRight, ArrowUp, Clock, LogIn, Mail, Menu, MessageCircle, Monitor, Moon, Phone, Radio, Sun, X } from 'lucide-react'
 import { nav, school, disclaimer, pathways, telHref } from '../content/site'
 import { Crest } from './ui'
 import { useTheme } from './theme'
@@ -113,6 +113,8 @@ export default function Layout() {
             <a href={`mailto:${school.email}`} className="flex items-center gap-1.5 transition hover:text-white"><Mail size={14} />{school.email}</a>
             <a href={telHref(school.phones[0])} className="flex items-center gap-1.5 transition hover:text-white"><Phone size={14} />{school.phones[0]}</a>
             <span className="hidden items-center gap-1.5 lg:flex"><Clock size={14} />Mon – Fri, 08:00 – 16:00</span>
+            <Link to="/live" className="flex items-center gap-1.5 font-semibold text-gold-bright transition hover:text-white"><Radio size={14} />Live Classes</Link>
+            <Link to="/login" className="flex items-center gap-1.5 font-semibold text-white transition hover:text-gold-bright"><LogIn size={14} />Edubridge sign in</Link>
           </div>
         </div>
       </div>
@@ -147,7 +149,7 @@ export default function Layout() {
             <button type="button" onClick={() => setOpen(false)} className="grid h-11 w-11 place-items-center rounded-full border border-line bg-surface text-royal-ink" aria-label="Close menu"><X size={20} /></button>
           </div>
           <nav className="flex-1 overflow-y-auto p-4" aria-label="Mobile" data-lenis-prevent>
-            {[...nav, { to: '/edubridge', label: 'Edubridge E-Learning' }].map((n, i) => (
+            {[...nav, { to: '/edubridge', label: 'Edubridge E-Learning' }, { to: '/live', label: 'Live Classes' }, { to: '/login', label: 'Edubridge sign in' }].map((n, i) => (
               <NavLink
                 key={n.to}
                 to={n.to}
@@ -194,7 +196,7 @@ export default function Layout() {
           <div>
             <h3 className="font-sans text-[11.5px] font-semibold uppercase tracking-[0.22em] text-gold-bright">Explore</h3>
             <ul className="mt-5 space-y-2.5 text-[14px]">
-              {[...nav.slice(1), { to: '/edubridge', label: 'Edubridge E-Learning' }].map((n) => (
+              {[...nav.slice(1), { to: '/edubridge', label: 'Edubridge E-Learning' }, { to: '/live', label: 'Live Classes' }, { to: '/login', label: 'Edubridge sign in' }].map((n) => (
                 <li key={n.to}><Link to={n.to} className="inline-block transition duration-300 hover:translate-x-1 hover:text-white">{n.label}</Link></li>
               ))}
             </ul>

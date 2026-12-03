@@ -3,6 +3,7 @@ import { Route, Routes, useLocation } from 'react-router-dom'
 import Layout from './components/Layout'
 import Home from './pages/Home'
 import { smoothTo } from './components/Effects'
+import { RequireAuth } from './portal/auth'
 
 // Each page after the home page is its own download.
 function page(load) {
@@ -23,6 +24,21 @@ const Edubridge = page(() => import('./pages/Edubridge'))
 const Admissions = page(() => import('./pages/Admissions'))
 const Admin = page(() => import('./pages/Admin'))
 const NotFound = page(() => import('./pages/NotFound'))
+const LiveClasses = page(() => import('./pages/LiveClasses'))
+const PortalLayout = page(() => import('./portal/PortalLayout'))
+const PortalHome = page(() => import('./pages/portal/Home'))
+const Timetable = page(() => import('./pages/portal/Timetable'))
+const Classes = page(() => import('./pages/portal/Classes'))
+const Attendance = page(() => import('./pages/portal/Attendance'))
+const People = page(() => import('./pages/portal/People'))
+const Settings = page(() => import('./pages/portal/Settings'))
+const Messages = page(() => import('./pages/portal/Messages'))
+const Join = page(() => import('./pages/portal/Join'))
+const LiveRoom = page(() => import('./live/LiveRoom'))
+const Login = page(() => import('./pages/portal/Auth').then((m) => ({ default: m.Login })))
+const Register = page(() => import('./pages/portal/Auth').then((m) => ({ default: m.Register })))
+const Forgot = page(() => import('./pages/portal/Auth').then((m) => ({ default: m.Forgot })))
+const Reset = page(() => import('./pages/portal/Auth').then((m) => ({ default: m.Reset })))
 
 const TITLES = {
   '/': 'Bethel House of God Academy',
@@ -33,13 +49,18 @@ const TITLES = {
   '/edubridge': 'Edubridge E-Learning',
   '/admissions': 'Admissions & Contact',
   '/admin': 'Submissions',
+  '/live': 'Live Classes',
+  '/login': 'Sign in',
+  '/register': 'Create an account',
+  '/join': 'Join a live class',
+  '/portal': 'Edubridge',
 }
 
 function ScrollManager() {
   const { pathname, hash } = useLocation()
   useEffect(() => {
     sessionStorage.removeItem('chunkRetry')
-    const t = TITLES[pathname]
+    const t = TITLES[pathname] || (pathname.startsWith('/portal') ? 'Edubridge' : pathname.startsWith('/join') ? 'Join a live class' : null)
     document.title = t && pathname !== '/' ? `${t} | BHGA` : 'Bethel House of God Academy | Real Christian Values, Real life Education'
     if (hash) {
       // The page may still be loading: try for a moment until the section exists.
@@ -72,9 +93,27 @@ export default function App() {
           <Route path="fees" element={<Lazy><Fees /></Lazy>} />
           <Route path="edubridge" element={<Lazy><Edubridge /></Lazy>} />
           <Route path="admissions" element={<Lazy><Admissions /></Lazy>} />
+          <Route path="live" element={<Lazy><LiveClasses /></Lazy>} />
           <Route path="*" element={<Lazy><NotFound /></Lazy>} />
         </Route>
         <Route path="admin" element={<Lazy><Admin /></Lazy>} />
+        <Route path="login" element={<Lazy><Login /></Lazy>} />
+        <Route path="register" element={<Lazy><Register /></Lazy>} />
+        <Route path="forgot-password" element={<Lazy><Forgot /></Lazy>} />
+        <Route path="reset-password" element={<Lazy><Reset /></Lazy>} />
+        <Route path="join" element={<Lazy><Join /></Lazy>} />
+        <Route path="join/:code" element={<Lazy><Join /></Lazy>} />
+        <Route path="portal/room/:id" element={<RequireAuth roles={['LEARNER', 'TEACHER', 'ADMIN']}><Lazy><LiveRoom /></Lazy></RequireAuth>} />
+        <Route path="portal" element={<RequireAuth><Lazy><PortalLayout /></Lazy></RequireAuth>}>
+          <Route index element={<Lazy><PortalHome /></Lazy>} />
+          <Route path="timetable" element={<Lazy><Timetable /></Lazy>} />
+          <Route path="settings" element={<Lazy><Settings /></Lazy>} />
+          <Route path="messages" element={<Lazy><Messages /></Lazy>} />
+          <Route path="classes" element={<RequireAuth roles={['TEACHER', 'ADMIN']}><Lazy><Classes /></Lazy></RequireAuth>} />
+          <Route path="attendance" element={<RequireAuth roles={['TEACHER', 'ADMIN']}><Lazy><Attendance /></Lazy></RequireAuth>} />
+          <Route path="attendance/:id" element={<RequireAuth roles={['TEACHER', 'ADMIN']}><Lazy><Attendance /></Lazy></RequireAuth>} />
+          <Route path="people" element={<RequireAuth roles={['ADMIN']}><Lazy><People /></Lazy></RequireAuth>} />
+        </Route>
       </Routes>
     </>
   )

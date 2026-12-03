@@ -55,6 +55,35 @@
         "dev"
       ],
       "port": 3031
+    },
+    {
+      "name": "bhga-db",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "backend",
+        "run",
+        "db:local"
+      ],
+      "port": 3318
+    },
+    {
+      "name": "bhga-backend-local",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd backend && DATABASE_URL=mysql://root@127.0.0.1:3318/bhga_web PORT=3025 CLIENT_URL=http://localhost:3024 npx nodemon api/server.js"
+      ],
+      "port": 3025
+    },
+    {
+      "name": "bhga-frontend-local",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd frontend && API_PROXY=http://localhost:3025 npx vite --host --port 3024"
+      ],
+      "port": 3024
     }
   ]
 }
