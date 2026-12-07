@@ -7,14 +7,14 @@ export const school = {
   short: 'BHGA',
   motto: 'Real Christian Values, Real life Education',
   email: 'bethelhouseofgodacademy@gmail.com',
-  // The first number is the main line and also opens WhatsApp chats.
-  phones: ['+27 79 117 5723', '+27 81 749 8920', '+27 83 780 5538'],
-  whatsapp: '27791175723',
+  // The school's one number: calls and WhatsApp.
+  phones: ['+27 81 394 0651'],
+  whatsapp: '27813940651',
   officeHours: 'Monday – Friday, 08:00 – 16:00 (SAST)',
   registrationFee: 'R1,000',
 }
 
-// Turns '+27 79 117 5723' into 'tel:+27791175723'.
+// Turns '+27 81 394 0651' into 'tel:+27813940651'.
 export const telHref = (n) => `tel:${n.replace(/\s/g, '')}`
 
 export const nav = [

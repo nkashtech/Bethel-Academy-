@@ -20,7 +20,12 @@ export default function Intro() {
     const done = setTimeout(() => setStage('done'), 3400)
     const skip = () => { setStage('open'); setTimeout(() => setStage('done'), 1000) }
     window.addEventListener('keydown', skip, { once: true })
-    return () => { clearTimeout(open); clearTimeout(done); window.removeEventListener('keydown', skip) }
+    return () => {
+      clearTimeout(open); clearTimeout(done); window.removeEventListener('keydown', skip)
+      // Leaving the website mid-intro (to the portal, say) must never leave the page unable to scroll.
+      document.documentElement.classList.remove('intro-on')
+      window.__lenis?.start()
+    }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {

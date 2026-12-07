@@ -7,7 +7,7 @@ import EnrollmentApplicationForm from '../components/EnrollmentApplicationForm'
 export default function Admissions() {
   const contacts = [
     { icon: Mail, label: 'Email', value: school.email, href: `mailto:${school.email}` },
-    ...school.phones.map((n, i) => ({ icon: Phone, label: i === 0 ? 'Phone (Main Line)' : 'Phone', value: n, href: telHref(n) })),
+    ...school.phones.map((n) => ({ icon: Phone, label: 'Phone', value: n, href: telHref(n) })),
     { icon: MessageCircle, label: 'WhatsApp', value: school.phones[0], href: `https://wa.me/${school.whatsapp}` },
     { icon: Clock, label: 'Office Hours', value: school.officeHours },
   ]

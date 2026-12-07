@@ -61,6 +61,8 @@ function ScrollManager() {
   const { pathname, hash } = useLocation()
   useEffect(() => {
     sessionStorage.removeItem('chunkRetry')
+    // The intro only plays on the public website; the portal and the admissions inbox must always scroll.
+    if (/^\/(admin|portal|login|register|forgot-password|reset-password|join)(\/|$)/.test(pathname)) document.documentElement.classList.remove('intro-on')
     const t = TITLES[pathname] || (pathname.startsWith('/portal') ? 'Edubridge' : pathname.startsWith('/join') ? 'Join a live class' : null)
     document.title = t && pathname !== '/' ? `${t} | BHGA` : 'Bethel House of God Academy | Real Christian Values, Real life Education'
     if (hash) {
