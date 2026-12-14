@@ -35,6 +35,16 @@ const PortalAdmissions = page(() => import('./pages/portal/Admissions'))
 const Settings = page(() => import('./pages/portal/Settings'))
 const Messages = page(() => import('./pages/portal/Messages'))
 const Join = page(() => import('./pages/portal/Join'))
+const Library = page(() => import('./pages/portal/Library'))
+const Homework = page(() => import('./pages/portal/Homework'))
+const HomeworkDetail = page(() => import('./pages/portal/Homework').then((m) => ({ default: m.HomeworkDetail })))
+const Marking = page(() => import('./pages/portal/Marking'))
+const Gradebook = page(() => import('./pages/portal/Gradebook'))
+const Quizzes = page(() => import('./pages/portal/Quizzes'))
+const Quiz = page(() => import('./pages/portal/Quizzes').then((m) => ({ default: m.Quiz })))
+const Progress = page(() => import('./pages/portal/Progress'))
+const LearningStudio = page(() => import('./pages/portal/LearningStudio'))
+const LessonStudio = page(() => import('./pages/portal/LessonStudio'))
 const LiveRoom = page(() => import('./live/LiveRoom'))
 const Login = page(() => import('./pages/portal/Auth').then((m) => ({ default: m.Login })))
 const Register = page(() => import('./pages/portal/Auth').then((m) => ({ default: m.Register })))
@@ -112,6 +122,20 @@ export default function App() {
           <Route path="timetable" element={<Lazy><Timetable /></Lazy>} />
           <Route path="settings" element={<Lazy><Settings /></Lazy>} />
           <Route path="messages" element={<Lazy><Messages /></Lazy>} />
+          <Route path="recordings" element={<Lazy><Library kind="RECORDING" /></Lazy>} />
+          <Route path="study-packs" element={<Lazy><Library kind="STUDY_PACK" /></Lazy>} />
+          <Route path="past-papers" element={<Lazy><Library kind="PAST_PAPER" /></Lazy>} />
+          <Route path="homework" element={<RequireAuth roles={['LEARNER', 'TEACHER', 'ADMIN']}><Lazy><Homework /></Lazy></RequireAuth>} />
+          <Route path="homework/:id" element={<RequireAuth roles={['LEARNER', 'TEACHER', 'ADMIN']}><Lazy><HomeworkDetail /></Lazy></RequireAuth>} />
+          <Route path="quizzes" element={<RequireAuth roles={['LEARNER', 'TEACHER', 'ADMIN']}><Lazy><Quizzes /></Lazy></RequireAuth>} />
+          <Route path="quizzes/:id" element={<RequireAuth roles={['LEARNER', 'TEACHER', 'ADMIN']}><Lazy><Quiz /></Lazy></RequireAuth>} />
+          <Route path="studio" element={<Lazy><LearningStudio /></Lazy>} />
+          <Route path="studio/:id" element={<Lazy><LearningStudio /></Lazy>} />
+          <Route path="lesson-studio" element={<RequireAuth roles={['TEACHER', 'ADMIN']}><Lazy><LessonStudio /></Lazy></RequireAuth>} />
+          <Route path="lesson-studio/:id" element={<RequireAuth roles={['TEACHER', 'ADMIN']}><Lazy><LessonStudio /></Lazy></RequireAuth>} />
+          <Route path="progress" element={<Lazy><Progress /></Lazy>} />
+          <Route path="marking" element={<RequireAuth roles={['TEACHER', 'ADMIN']}><Lazy><Marking /></Lazy></RequireAuth>} />
+          <Route path="gradebook" element={<RequireAuth roles={['TEACHER', 'ADMIN']}><Lazy><Gradebook /></Lazy></RequireAuth>} />
           <Route path="classes" element={<RequireAuth roles={['TEACHER', 'ADMIN']}><Lazy><Classes /></Lazy></RequireAuth>} />
           <Route path="attendance" element={<RequireAuth roles={['TEACHER', 'ADMIN']}><Lazy><Attendance /></Lazy></RequireAuth>} />
           <Route path="attendance/:id" element={<RequireAuth roles={['TEACHER', 'ADMIN']}><Lazy><Attendance /></Lazy></RequireAuth>} />

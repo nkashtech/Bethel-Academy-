@@ -373,7 +373,7 @@ function Classroom({ room, host, me, L, lang, navigate }) {
     setCaptioning(Boolean(stopCaptions.current))
   }
   const toggleRecording = () => {
-    if (recording) { stopRecording.current?.(); stopRecording.current = null; setRecording(false); toast.success(L('Recording saved to this computer.', 'Enregistrement sauvegardé.')); return }
+    if (recording) { stopRecording.current?.(); stopRecording.current = null; setRecording(false); toast.success(L('Recording saved to this computer. After class, add it under Resources → Recordings so learners can replay it.', 'Enregistrement sauvegardé. Après le cours, ajoutez-le dans Ressources → Enregistrements.'), { duration: 8000 }); return }
     try {
       stopRecording.current = startRecording({ getTrack: () => room.recordTrack, audioTrack: room.recordDest?.stream.getAudioTracks()[0], title: c.title })
       setRecording(true)

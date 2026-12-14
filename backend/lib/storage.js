@@ -137,6 +137,42 @@ async function getSignedDownloadUrl(storageKey, originalName = 'document', expir
   return getSignedUrl(getClient(), command, { expiresIn });
 }
 
+// Edubridge files (homework, study packs, past papers): the same checks as application documents, kept under edubridge/.
+async function uploadFile({ buffer, mimeType, originalName, folder }) {
+  const normalizedMime = mimeType === 'image/jpg' ? 'image/jpeg' : mimeType;
+  const ext = ALLOWED_TYPES[normalizedMime];
+  if (!ext) throw new HttpError(400, 'Please upload a PDF, JPG, PNG or WebP file.');
+  if (!buffer || buffer.length === 0) throw new HttpError(400, 'The uploaded file appears to be empty.');
+  if (buffer.length > MAX_FILE_BYTES) throw new HttpError(400, 'Files must be 4 MB or smaller. Scan in black and white, or save the PDF smaller.');
+  if (!verifyMagicBytes(buffer, normalizedMime)) throw new HttpError(400, 'The file content does not match its type. Please upload a valid PDF, JPG, PNG or WebP file.');
+  const safeName = sanitizeFilename(originalName);
+  const storageKey = `edubridge/${folder}/${new Date().getUTCFullYear()}/${crypto.randomUUID()}.${ext}`;
+  await getClient().send(new PutObjectCommand({
+    Bucket: process.env.AWS_BUCKET, Key: storageKey, Body: buffer, ContentType: normalizedMime,
+    ContentDisposition: `inline; filename="${safeName.replace(/"/g, '')}"`,
+  }));
+  const meta = { docType: folder, storageKey, originalName: safeName, mimeType: normalizedMime, sizeBytes: buffer.length };
+  return { ...meta, token: signUploadToken(meta) };
+}
+
+// Class recordings are too big to pass through the API: the browser sends them straight to R2 with a signed address.
+// The bucket needs a CORS rule allowing PUT from the website (see README).
+const MEDIA_TYPES = { 'video/webm': 'webm', 'video/mp4': 'mp4', 'audio/webm': 'weba', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg' };
+const MAX_MEDIA_BYTES = 2 * 1024 * 1024 * 1024;
+async function presignMediaUpload({ fileName, mimeType, sizeBytes }) {
+  const type = String(mimeType || '').split(';')[0].trim().toLowerCase();
+  const ext = MEDIA_TYPES[type];
+  if (!ext) throw new HttpError(400, 'Recordings can be WebM, MP4, MP3, M4A or OGG files.');
+  const size = Number(sizeBytes);
+  if (!Number.isInteger(size) || size <= 0) throw new HttpError(400, 'The recording appears to be empty.');
+  if (size > MAX_MEDIA_BYTES) throw new HttpError(400, 'Recordings must be 2 GB or smaller.');
+  const safeName = sanitizeFilename(fileName);
+  const storageKey = `edubridge/recordings/${new Date().getUTCFullYear()}/${crypto.randomUUID()}.${ext}`;
+  const uploadUrl = await getSignedUrl(getClient(), new PutObjectCommand({ Bucket: process.env.AWS_BUCKET, Key: storageKey, ContentType: type }), { expiresIn: 3600 });
+  const meta = { docType: 'recordings', storageKey, originalName: safeName, mimeType: type, sizeBytes: size };
+  return { uploadUrl, file: { ...meta, token: signUploadToken(meta) } };
+}
+
 async function deleteDocument(storageKey) {
   await getClient().send(
     new DeleteObjectCommand({
@@ -150,6 +186,8 @@ module.exports = {
   MAX_FILE_BYTES,
   ALLOWED_TYPES,
   uploadDocument,
+  uploadFile,
+  presignMediaUpload,
   putObject,
   sanitizeFilename,
   verifyUploadToken,

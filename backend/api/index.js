@@ -15,6 +15,8 @@ const peopleRoutes = require('./routes/people');
 const messageRoutes = require('./routes/messages');
 const admissionRoutes = require('./routes/admissions');
 const overviewRoutes = require('./routes/overview');
+const learningRoutes = require('./routes/learning');
+const studioRoutes = require('./routes/studio');
 const { HttpError } = require('./middleware/validation');
 const { tokenUserId } = require('../lib/auth');
 
@@ -31,7 +33,10 @@ app.use(helmet({
       imgSrc: ["'self'", 'data:', 'https://images.unsplash.com'],
       styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
       fontSrc: ["'self'", 'https://fonts.gstatic.com'],
-      connectSrc: ["'self'"],
+      connectSrc: ["'self'", 'https://*.r2.cloudflarestorage.com'],
+      // Class recordings play from storage; YouTube links play in the page.
+      mediaSrc: ["'self'", 'https:', 'blob:'],
+      frameSrc: ['https://www.youtube-nocookie.com'],
     },
   },
 }));
@@ -56,7 +61,7 @@ const portalLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 6000, standardH
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 // The portals and live classes come before the forms, so the forms' limit doesn't apply to them.
 app.use('/api/auth', (req, res, next) => (req.method === 'POST' ? authAddressLimit(req, res, () => authLimit(req, res, next)) : next()), authRoutes);
-app.use('/api', portalLimit, classRoutes, roomRoutes, peopleRoutes, messageRoutes, admissionRoutes, overviewRoutes);
+app.use('/api', portalLimit, classRoutes, roomRoutes, peopleRoutes, messageRoutes, admissionRoutes, overviewRoutes, learningRoutes, studioRoutes);
 app.use('/api', (req, res, next) => {
   if (req.method !== 'POST') return next();
   if (req.path === '/applications/upload') return uploadLimit(req, res, next);
@@ -75,7 +80,7 @@ if (fs.existsSync(dist)) {
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid request.' });
-  if (err.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ error: 'File is too large. Each supporting document must be 4 MB or smaller.' });
+  if (err.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ error: 'File is too large. Each file must be 4 MB or smaller.' });
   if (err.name === 'MulterError') return res.status(400).json({ error: 'Could not read the uploaded file. Please try again.' });
   const status = err.status || 500;
   if (status >= 500) console.error(err);

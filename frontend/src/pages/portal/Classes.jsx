@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { Copy, Loader2, Pencil, X } from 'lucide-react'
+import { Loader2, Pencil, X } from 'lucide-react'
 import { subjects } from '../../content/site'
 import { portalApi, portalError } from '../../services/api'
 import { useAuth } from '../../portal/auth'
@@ -63,7 +63,6 @@ export default function Classes() {
     if (!window.confirm(L(`Cancel "${c.title}"? Learners will see it as cancelled.`, `Annuler « ${c.title} » ?`))) return
     try { await portalApi.post(`/classes/${c.id}/cancel`); load() } catch (err) { toast.error(portalError(err)) }
   }
-  const copy = (c) => navigator.clipboard?.writeText(`${window.location.origin}/join/${c.code}`).then(() => toast.success(L(`Link copied · code ${c.code}`, `Lien copié · code ${c.code}`)))
 
   const now = Date.now()
   const upcoming = (classes || []).filter((c) => new Date(c.endsAt) > now && c.state !== 'cancelled' && c.state !== 'ended')
@@ -107,14 +106,19 @@ export default function Classes() {
             {classes === null ? <p className="text-ink-muted">Loading…</p> : upcoming.length ? (
               <ul className="space-y-3">{upcoming.map((c) => <ClassRow key={c.id} c={c} showDay showPhase action={mine(c) && <>
                 <JoinButton c={c} host={c.teacherId === user.id} observe={c.teacherId !== user.id} />
-                <button className="btn-outline btn-sm !px-3" onClick={() => copy(c)} title={L('Copy join link', 'Copier le lien')}><Copy size={14} /><span className="font-mono">{c.code}</span></button>
+                <Link to={`/portal/homework?class=${c.id}`} className="btn-outline btn-sm">{L('Set homework', 'Devoir')}</Link>
+                <Link to={`/portal/lesson-studio/new?class=${c.id}`} className="btn-outline btn-sm">{L('Lesson Studio', 'Studio')}</Link>
                 {c.status === 'SCHEDULED' && <button className="btn-outline btn-sm !px-3" onClick={() => edit(c)} title={L('Edit', 'Modifier')}><Pencil size={14} /></button>}
                 {c.status === 'SCHEDULED' && <button className="btn-outline btn-sm !px-3" onClick={() => cancel(c)} title={L('Cancel class', 'Annuler')}><X size={14} /></button>}
               </>} />)}</ul>
             ) : <Empty>{L('Nothing scheduled. Add your first class.', 'Rien de programmé.')}</Empty>}
           </Panel>
           <Panel title={L('Last two weeks', 'Deux dernières semaines')}>
-            {past.length ? <ul className="space-y-3">{past.map((c) => <ClassRow key={c.id} c={c} showDay showPhase action={mine(c) && c.state === 'ended' && <Link to={`/portal/attendance/${c.id}`} className="btn-outline btn-sm">{c.attendancePublishedAt ? L('Register', 'Registre') : L('Publish register', 'Publier le registre')}</Link>} />)}</ul> : <Empty>{L('No past classes yet.', 'Pas encore de cours passés.')}</Empty>}
+            {past.length ? <ul className="space-y-3">{past.map((c) => <ClassRow key={c.id} c={c} showDay showPhase action={mine(c) && c.state === 'ended' && <>
+              <Link to={`/portal/attendance/${c.id}`} className="btn-outline btn-sm">{c.attendancePublishedAt ? L('Register', 'Registre') : L('Publish register', 'Publier le registre')}</Link>
+              <Link to={`/portal/recordings?class=${c.id}`} className="btn-outline btn-sm">{L('Recording', 'Enregistrement')}</Link>
+              <Link to={`/portal/homework?class=${c.id}`} className="btn-outline btn-sm">{L('Set homework', 'Devoir')}</Link>
+            </>} />)}</ul> : <Empty>{L('No past classes yet.', 'Pas encore de cours passés.')}</Empty>}
           </Panel>
         </div>
       </div>

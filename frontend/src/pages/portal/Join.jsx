@@ -7,7 +7,8 @@ import { portalApi, portalError } from '../../services/api'
 import { useAuth } from '../../portal/auth'
 import { Bi, LangSwitch, useLang } from '../../portal/lang'
 import { sastDay, slot } from '../../portal/time'
-import { CONDUCT, StateBadge } from '../../portal/ui'
+import { CONDUCT, ClassCode, Empty, JoinButton, StateBadge } from '../../portal/ui'
+import PortalLayout from '../../portal/PortalLayout'
 
 // A short tone so learners know their speakers or headphones work.
 function testTone() {
@@ -101,15 +102,8 @@ export default function Join() {
     } catch (err) { toast.error(portalError(err)) }
   }
 
-  return (
-    <div className="min-h-screen bg-canvas">
-      <header className="border-b border-line bg-surface">
-        <div className="wrap flex h-16 items-center justify-between gap-3">
-          <Link to={user ? '/portal' : '/'} className="flex items-center gap-2"><Crest className="h-10" /><span className="font-serif text-lg font-semibold text-royal-ink">Edubridge</span></Link>
-          <LangSwitch />
-        </div>
-      </header>
-      <main className="wrap grid gap-8 py-10 lg:grid-cols-[1.3fr_1fr]">
+  const body = (
+      <div className={`grid gap-8 lg:grid-cols-[1.3fr_1fr] ${user ? '' : 'wrap py-10'}`}>
         <div>
           <Bi en="Join a live class" fr="Rejoindre un cours en direct" className="font-serif text-4xl font-semibold text-royal-ink sm:text-5xl" />
           {!ready ? null : !user ? (
@@ -168,7 +162,59 @@ export default function Join() {
           </div>
           <p className="rounded-3xl border border-line bg-surface p-6 font-serif text-xl italic leading-snug text-royal-ink">“Whatever you do, work at it with all your heart, as working for the Lord.” <span className="mt-2 block font-sans text-[13px] not-italic text-ink-muted">Colossians 3:23</span></p>
         </aside>
-      </main>
+      </div>
+  )
+
+  // Signed in: inside the portal, with its menu, and the classes coming up with their codes.
+  if (!ready) return <div className="min-h-screen bg-canvas" />
+  if (user) return <PortalLayout>{body}{!c && <MyClasses L={L} />}</PortalLayout>
+  return (
+    <div className="min-h-screen bg-canvas">
+      <header className="border-b border-line bg-surface">
+        <div className="wrap flex h-16 items-center justify-between gap-3">
+          <Link to="/" className="flex items-center gap-2"><Crest className="h-10" /><span className="font-serif text-lg font-semibold text-royal-ink">Edubridge</span></Link>
+          <nav className="flex items-center gap-2">
+            <Link to="/live" className="hidden text-[14px] font-semibold text-royal-text hover:underline sm:inline">{L('Live classes', 'Cours en direct')}</Link>
+            <Link to="/login" className="btn-outline btn-sm">{L('Sign in', 'Se connecter')}</Link>
+            <LangSwitch />
+          </nav>
+        </div>
+      </header>
+      {body}
     </div>
+  )
+}
+
+// Today's and the coming week's classes, each with its code and a Join button, so nobody has to hunt for a code.
+function MyClasses({ L }) {
+  const { user } = useAuth()
+  const { lang } = useLang()
+  const [list, setList] = useState(null)
+  useEffect(() => {
+    const now = Date.now()
+    portalApi.get('/classes', { params: { from: new Date(now - 3 * 3600000).toISOString(), to: new Date(now + 8 * 86400000).toISOString() } })
+      .then(({ data }) => setList(data.classes.filter((x) => !['ended', 'missed', 'cancelled'].includes(x.state))))
+      .catch(() => setList([]))
+  }, [])
+  if (user.role === 'PARENT') return null
+  return (
+    <section className="mt-8 rounded-3xl border border-line bg-surface p-5 shadow-soft sm:p-6">
+      <h2 className="font-serif text-2xl font-semibold text-royal-ink">{L('Your classes and their codes', 'Vos cours et leurs codes')}</h2>
+      <p className="mb-4 text-[14px] text-ink-muted">{L('Press Join, or type the code above. The waiting room opens 15 minutes before each class.', 'Appuyez sur Rejoindre ou tapez le code. La salle d’attente ouvre 15 minutes avant.')}</p>
+      {list === null ? <p className="text-ink-muted">Loading…</p> : list.length ? (
+        <ul className="divide-y divide-line">
+          {list.map((x) => (
+            <li key={x.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center">
+              <div className="min-w-0 flex-1">
+                <p className="text-[12px] font-semibold uppercase tracking-wider text-gold-deep">{x.subject}{x.syllabusCode ? ` ${x.syllabusCode}` : ''} <span className="ml-1 align-middle"><StateBadge state={x.state} /></span></p>
+                <p className="truncate font-semibold text-royal-ink">{x.title}</p>
+                <p className="text-[13px] text-ink-muted">{sastDay(x.startsAt, lang)} · {slot(x, lang)} · {x.teacher?.name}</p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2"><ClassCode c={x} /><JoinButton c={x} host={x.teacherId === user.id} /></div>
+            </li>
+          ))}
+        </ul>
+      ) : <Empty>{L('No classes in the next week.', 'Aucun cours la semaine prochaine.')}</Empty>}
+    </section>
   )
 }

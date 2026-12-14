@@ -22,6 +22,11 @@ The public website and the **Edubridge** learning portals with **live classes** 
 | Join a class by code or magic link | `/join`, `/join/<code>` |
 | Edubridge portals (Learner, Teacher, Parent, Admin) | `/portal` |
 | Live classroom | `/portal/room/<id>` |
+| Recordings, study packs, past papers | `/portal/recordings`, `/portal/study-packs`, `/portal/past-papers` |
+| Homework, marking queue, gradebook | `/portal/homework`, `/portal/marking`, `/portal/gradebook` |
+| Mock exams and practice quizzes | `/portal/quizzes` |
+| Learner progress | `/portal/progress` |
+| Learning Studio (learners) and Lesson Studio (teachers) | `/portal/studio`, `/portal/lesson-studio` |
 
 The header carries the crest, name, motto, the six menu links and the **Enroll Now** and **Book a Free Consultation** buttons. The footer carries the mandatory legal disclaimer on every page.
 
@@ -96,6 +101,28 @@ Built from the *BHGA Learning Platform – HTML Prompt Pack* (requirements W1–
 | Admin | Counts of learners and staff, live now, attendance; master timetable (add slots for any educator); people directory (add teachers, admins, families; switch accounts off) |
 
 Everyone signs in at `/login` with a role picker. Learners and parents can register themselves (with consent to the code of conduct and privacy terms); a learner gives their guardian's email, which links them to the parent's account. Teachers and admins are added by an admin. Every portal has EN/FR and light/dark, and times are SAST with the viewer's own time beside them when it differs.
+
+**Timetable.** Week or month view (the choice is remembered). Every class shows its six-character code, which copies the join link when clicked, and a **Join** button: before the waiting room opens it leads to the class page with the start time and a microphone check. Teachers get **Start class** on their own classes. The Join page (`/join`) sits inside the portal when signed in and lists the coming week's classes with their codes.
+
+**Learning.** Teachers add work for a phase and the learners of that phase see it:
+
+- *Recordings*: upload the `.webm` the live room saved (or MP4/MP3, up to 2 GB), or paste a link (unlisted YouTube plays inside the page). Chapter markers jump to that point. From the lesson planner, **Recording** on a past class prefills the form, and learners find it from **Recording** on that class in the timetable.
+- *Study packs* and *past papers*: PDF or pictures (4 MB), or a link. Past papers carry the exam session, paper/variant and mark-scheme notes and/or a mark-scheme file.
+- *Homework*: title, phase, due time (SAST), total marks, instructions and an optional worksheet. Learners write their working and/or attach a scan or photo, confirm it is their own work, and can change it until it is marked. Late hand-ins are flagged.
+- *Marking queue*: every hand-in waiting for a mark, oldest first, with a count on the menu. Marks and feedback show at once to the learner and their parent.
+- *Mock exams and quizzes*: multiple-choice questions marked automatically, with explanations shown afterwards. A mock exam is timed (the clock starts when the learner presses Start and hands in for them when time is up), can be sat once, and can open and close at set times; a practice quiz can be taken any number of times. Teachers see each learner's score and how many got each question right.
+- *Gradebook*: per phase and subject, 40% homework and 60% quizzes and mocks, with a band (A* to U), attendance, and every individual mark; homework not handed in by its due date counts as 0. **Export CSV** downloads it for Excel.
+- *Progress*: a learner's attendance, homework, quiz results and term mark by subject, and teachers' feedback. Learners see their own, parents each child's (from the dashboard or *Progress*), staff any learner's from the gradebook.
+
+**Lesson Studio and Learning Studio.** Teachers build an interactive lesson in four steps: outcomes (title, subject, phase, length, format, outcomes, background), a teaching style (learning through play, labs and polls, Socratic, case and role-play, guided mastery) with a tone and challenge hook, materials (attach their recordings, study packs and past papers, upload a PDF, or record a voice note or video in the browser), and the lesson itself: timed blocks (teaching, play challenge, concept check, coaching) with questions, a pacing bar, flash cards, a concept map, a worked example and practice questions. Each block can be made more playful, given a 5-minute challenge, simplified, or turned into a coaching moment. There is a learner preview, Markdown export, print, and a co-pilot for questions. **Publish** shows the lesson to learners of that phase in their Learning Studio, where they also find 12 visual explorers (map, cause and effect, spectrum, leaf layers, timeline, polygons, logic gates, resource balance, EN/FR word roots, states of matter, rhythm grid, ethics dilemma) and a pendulum lab bench. Learners earn experience points (once per activity) and levels.
+
+*Drafting.* With `ANTHROPIC_API_KEY` set on the API host, **Draft with AI**, **Suggest outcomes**, the block buttons and the co-pilot use Claude (`claude-opus-5-5`, in `backend/lib/ai.js`), billed to that Anthropic account; a full lesson draft takes about 20 to 60 seconds, so the API host must allow requests that long (on Vercel, a function duration of at least 90 seconds). Without the key everything still works from templates built from the teacher's outcomes, the drafts mark what to fill in, and nothing is sent to an AI service.
+
+Files are stored in Cloudflare R2 under `edubridge/` and opened through links that expire after 10 minutes. Recordings go from the browser straight to R2, so the bucket needs a CORS rule allowing `PUT` (and `GET`) from the website's addresses with the `Content-Type` header, for example:
+
+```json
+[{ "AllowedOrigins": ["https://www.bhg-academy.com", "https://bhg-academy.com"], "AllowedMethods": ["PUT", "GET"], "AllowedHeaders": ["Content-Type"], "MaxAgeSeconds": 3600 }]
+```
 
 **Messages** (`/portal/messages`, every portal): one-to-one conversations with an unread badge on the menu, "seen" ticks, deleting your own messages, and a *Message teacher* button on the parent dashboard. For safeguarding, teachers and the office can message anyone; learners can message teachers, the office and their own parent; parents can message staff and their own children. Learners never message other learners or other families. Admins see a *Safeguarding* tab with every conversation a learner is in (read-only, deleted messages included). Messages are fetched every few seconds, like the live room.
 
