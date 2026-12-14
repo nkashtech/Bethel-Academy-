@@ -41,6 +41,8 @@ function Header({ title }) {
 
 function LearnerHome({ user, d }) {
   const { L, lang } = useLang()
+  const [homework, setHomework] = useState(null)
+  useEffect(() => { portalApi.get('/assignments').then(({ data }) => setHomework(data.assignments.filter((a) => a.state === 'due' || a.state === 'overdue').sort((x, y) => new Date(x.dueAt) - new Date(y.dueAt)))).catch(() => setHomework([])) }, [])
   return (
     <>
       <Header title={`Shalom, ${user.name.split(' ')[0]}`} />
@@ -54,6 +56,11 @@ function LearnerHome({ user, d }) {
           {d.today.length ? <ul className="space-y-3">{d.today.map((c) => <ClassRow key={c.id} c={c} action={<JoinButton c={c} />} />)}</ul> : <Empty>{L('No live classes today. Use the time for your study packs.', 'Pas de cours aujourd’hui. Profitez-en pour réviser.')}</Empty>}
         </Panel>
         <div className="space-y-6">
+          <Panel title={L('Homework to do', 'Devoirs à faire')} action={<Link to="/portal/homework" className="btn-outline btn-sm">{L('All homework', 'Tous')}</Link>}>
+            {homework === null ? <p className="text-ink-muted">Loading…</p> : homework.length ? (
+              <ul className="space-y-2 text-[14px]">{homework.slice(0, 5).map((a) => <li key={a.id}><Link to={`/portal/homework?open=${a.id}`} className="flex justify-between gap-3 rounded-xl p-1 hover:bg-canvas"><span className="min-w-0"><b className="block truncate text-royal-ink">{a.title}</b><span className="text-ink-muted">{a.subject}</span></span><span className={`shrink-0 text-right ${a.state === 'overdue' ? 'font-semibold text-[#B91C1C]' : 'text-ink-muted'}`}>{a.state === 'overdue' ? L('Overdue', 'En retard') : sastDay(a.dueAt, lang)}</span></Link></li>)}</ul>
+            ) : <Empty>{L('No homework due. Well done!', 'Aucun devoir à rendre. Bravo !')}</Empty>}
+          </Panel>
           <Panel title={L('Coming up', 'À venir')}>
             {d.upcoming.length ? (
               <ul className="space-y-3 text-[14px]">
@@ -168,6 +175,10 @@ function ParentHome({ user, d }) {
             <Stat label={L('Classes this week', 'Cours cette semaine')} value={kid.upcoming.length} />
           </div>
           <div className="mt-6 grid gap-6 xl:grid-cols-2">
+            <div className="xl:col-span-2 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-gold/50 bg-gold-cream p-5">
+              <p className="text-[15px] text-royal-ink">{L(`See ${kid.name}’s homework, marks, quiz results and teacher feedback.`, `Voir les devoirs, notes et retours de ${kid.name}.`)}</p>
+              <Link to={`/portal/progress?learner=${kid.id}`} className="btn-gold btn-sm">{L('Open progress', 'Voir les progrès')}</Link>
+            </div>
             <Panel title={L('Upcoming live classes', 'Prochains cours en direct')}>
               {kid.upcoming.length ? <ul className="space-y-3">{kid.upcoming.map((c) => <ClassRow key={c.id} c={c} showDay action={c.teacher && <Link to={`/portal/messages?to=${c.teacher.id}`} className="btn-outline btn-sm">{L('Message teacher', 'Écrire')}</Link>} />)}</ul> : <Empty>{L('Nothing scheduled this week.', 'Rien cette semaine.')}</Empty>}
             </Panel>

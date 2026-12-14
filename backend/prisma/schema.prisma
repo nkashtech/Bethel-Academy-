@@ -122,6 +122,9 @@ model Application {
   parentUserId  Int?
 
   @@index([createdAt])
+
+  @@index([learnerUserId])
+  @@index([parentUserId])
 }
 
 model ApplicationDocument {
@@ -204,6 +207,12 @@ model User {
   teaching     LiveClass[]
   participants LiveParticipant[]
   messages     Message[]
+  resources    Resource[]
+  assignments  Assignment[]
+  submissions  Submission[]   @relation("SubmissionLearner")
+  quizzes      Quiz[]
+  attempts     QuizAttempt[]
+  studioLessons StudioLesson[]
 
   @@index([role])
   @@index([guardianEmail])
@@ -364,4 +373,182 @@ model Message {
   sender       User         @relation(fields: [senderId], references: [id])
 
   @@index([conversationId, id])
+}
+
+// ---------------------------------------------------------------------------
+// Learning: recordings, study packs, past papers, homework, mock exams.
+// Learners see what is set for their phase; teachers manage their own; admins everything.
+// ---------------------------------------------------------------------------
+
+enum ResourceKind {
+  RECORDING
+  STUDY_PACK
+  PAST_PAPER
+}
+
+// A file in Cloudflare R2 (storageKey) or a link elsewhere (url), such as an unlisted video.
+model Resource {
+  id           Int          @id @default(autoincrement())
+  kind         ResourceKind
+  title        String       @db.VarChar(160)
+  subject      String       @db.VarChar(80)
+  syllabusCode String?      @db.VarChar(10)
+  phase        String       @db.VarChar(30)
+  description  String?      @db.Text
+  teacherId    Int
+  liveClassId  Int?
+  url          String?      @db.VarChar(500)
+  storageKey   String?      @db.VarChar(300)
+  fileName     String?      @db.VarChar(200)
+  mimeType     String?      @db.VarChar(100)
+  sizeBytes    Int?
+  // Recordings: [{ at: "14:20", title: "Completing the square" }]
+  chapters     Json?
+  // Past papers: exam session, paper / variant, and the mark scheme as notes and/or a second file.
+  session      String?      @db.VarChar(40)
+  paper        String?      @db.VarChar(60)
+  markScheme   String?      @db.Text
+  msStorageKey String?      @db.VarChar(300)
+  msFileName   String?      @db.VarChar(200)
+  msMimeType   String?      @db.VarChar(100)
+  createdAt    DateTime     @default(now())
+
+  teacher User @relation(fields: [teacherId], references: [id])
+
+  @@index([phase, kind, createdAt])
+  @@index([teacherId])
+  @@index([liveClassId])
+}
+
+model Assignment {
+  id           Int      @id @default(autoincrement())
+  title        String   @db.VarChar(160)
+  subject      String   @db.VarChar(80)
+  syllabusCode String?  @db.VarChar(10)
+  phase        String   @db.VarChar(30)
+  instructions String?  @db.Text
+  teacherId    Int
+  liveClassId  Int?
+  dueAt        DateTime
+  maxMarks     Int
+  storageKey   String?  @db.VarChar(300)
+  fileName     String?  @db.VarChar(200)
+  mimeType     String?  @db.VarChar(100)
+  createdAt    DateTime @default(now())
+
+  teacher     User         @relation(fields: [teacherId], references: [id])
+  submissions Submission[]
+
+  @@index([phase, dueAt])
+  @@index([teacherId, dueAt])
+}
+
+// One per learner per assignment. A learner can send it again until it is marked.
+model Submission {
+  id           Int       @id @default(autoincrement())
+  assignmentId Int
+  learnerId    Int
+  body         String?   @db.Text
+  storageKey   String?   @db.VarChar(300)
+  fileName     String?   @db.VarChar(200)
+  mimeType     String?   @db.VarChar(100)
+  submittedAt  DateTime  @default(now())
+  score        Int?
+  feedback     String?   @db.Text
+  markedAt     DateTime?
+  markedById   Int?
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  learner    User       @relation("SubmissionLearner", fields: [learnerId], references: [id])
+
+  @@unique([assignmentId, learnerId])
+  @@index([learnerId])
+}
+
+// A mock exam (one attempt, timed, can open and close at set times) or a practice quiz (as often as you like).
+// questions: [{ prompt, options: [..], correct: index, explain, marks }]
+model Quiz {
+  id           Int       @id @default(autoincrement())
+  title        String    @db.VarChar(160)
+  subject      String    @db.VarChar(80)
+  syllabusCode String?   @db.VarChar(10)
+  phase        String    @db.VarChar(30)
+  kind         String    @default("PRACTICE") @db.VarChar(10)
+  teacherId    Int
+  durationMin  Int       @default(30)
+  opensAt      DateTime?
+  closesAt     DateTime?
+  questions    Json
+  createdAt    DateTime  @default(now())
+
+  teacher  User          @relation(fields: [teacherId], references: [id])
+  attempts QuizAttempt[]
+
+  @@index([phase, createdAt])
+  @@index([teacherId])
+}
+
+model QuizAttempt {
+  id         Int       @id @default(autoincrement())
+  quizId     Int
+  learnerId  Int
+  answers    Json
+  score      Int       @default(0)
+  total      Int       @default(0)
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+
+  quiz    Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  learner User @relation(fields: [learnerId], references: [id])
+
+  @@unique([quizId, learnerId])
+  @@index([learnerId])
+}
+
+// ---------------------------------------------------------------------------
+// Studios: lessons teachers build in the Lesson Studio, used by learners in the Learning Studio.
+// ---------------------------------------------------------------------------
+
+// blocks: [{ type: teach|play|check|mentor, title, minutes, content, check?: { prompt, options, correct, feedback } }]
+// cards: [{ front, back }] · conceptMap: { core|inputs|mechanisms|evidence|outcomes: { title, desc } }
+// worked: { steps: [{ title, detail }], hint } · practice: [{ prompt, options, correct, explain }] · resourceIds: [id]
+model StudioLesson {
+  id           Int      @id @default(autoincrement())
+  teacherId    Int
+  title        String   @db.VarChar(160)
+  subject      String   @db.VarChar(80)
+  syllabusCode String?  @db.VarChar(10)
+  phase        String   @db.VarChar(30)
+  durationMin  Int      @default(45)
+  format       String   @default("live") @db.VarChar(20)
+  styleId      String   @default("guided-mastery") @db.VarChar(30)
+  tone         String?  @db.VarChar(80)
+  hook         String?  @db.VarChar(160)
+  outcomes     Json
+  context      String?  @db.Text
+  blocks       Json
+  cards        Json
+  conceptMap   Json?
+  worked       Json?
+  practice     Json
+  resourceIds  Json
+  liveClassId  Int?
+  published    Boolean  @default(false)
+  aiDrafted    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  teacher User @relation(fields: [teacherId], references: [id])
+
+  @@index([phase, published])
+  @@index([teacherId])
+}
+
+// A learner's experience points and what they have completed in the Learning Studio.
+model StudioProgress {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique
+  xp        Int      @default(0)
+  completed Json
+  updatedAt DateTime @updatedAt
 }
