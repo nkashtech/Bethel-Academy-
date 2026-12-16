@@ -30,6 +30,20 @@ const upload = multer({
 const isBot = (req) => typeof req.body?.website === 'string' && req.body.website.trim() !== '';
 
 const DAY = 86400000;
+const RECENT_MS = 10 * 60000;
+
+// A double click sends the same form twice, sometimes at the same moment. The second request waits for the first
+// and gets its answer (fresh: false, so no second set of emails); one a little later finds the saved copy.
+const inflight = new Map();
+async function once(key, save) {
+  const running = inflight.get(key);
+  if (running) return { ...(await running), fresh: false };
+  const job = save();
+  inflight.set(key, job);
+  job.catch(() => {}).finally(() => setTimeout(() => inflight.delete(key), 15000).unref?.());
+  return job;
+}
+const recent = () => ({ gte: new Date(Date.now() - RECENT_MS) });
 
 function formatRelationship(rel, other) {
   if (!rel) return null;
@@ -47,8 +61,12 @@ router.post('/enquiries', async (req, res, next) => {
       grade: v.oneOf(b, 'grade', "Learner's Target Grade", GRADES),
       curriculum: v.oneOf(b, 'curriculum', 'Current Curriculum', CURRICULA),
     };
-    const saved = await prisma.enquiry.create({ data });
+    const { saved, fresh } = await once(`enquiry:${data.email}:${data.grade}`, async () => {
+      const same = await prisma.enquiry.findFirst({ where: { ...data, createdAt: recent() }, orderBy: { id: 'desc' } });
+      return same ? { saved: same, fresh: false } : { saved: await prisma.enquiry.create({ data }), fresh: true };
+    });
     res.status(201).json({ ok: true, id: saved.id });
+    if (!fresh) return;
 
     notify(
       {
@@ -229,81 +247,87 @@ router.post('/applications', async (req, res, next) => {
       }
     }
 
-    if (verifiedDocs.length) {
-      const existing = await prisma.applicationDocument.findFirst({
-        where: { storageKey: { in: verifiedDocs.map((d) => d.storageKey) } },
-        select: { id: true },
-      });
-      if (existing) {
-        throw new v.HttpError(400, 'One or more uploaded documents are already attached to another application. Please re-upload.');
-      }
-    }
-
     const signedAt = new Date();
 
-    const saved = await prisma.$transaction(async (tx) => {
-      const created = await tx.application.create({
-        data: {
-          academicYear,
-          startDate,
-          targetGrade,
-          pathway,
-          studentName,
-          preferredName,
-          studentDob,
-          gender,
-          nationality,
-          studentIdNumber,
-          homeLanguages,
-          currentCurriculum,
-          address,
-          citySuburbPostal,
-          previousSchooling,
-          previousSchoolName,
-          previousSchoolLocation,
-          lastGradeCompleted,
-          reasonForLeaving,
-          parentName,
-          guardian1Relationship,
-          guardian1RelationshipOther,
-          guardian1IdNumber,
-          guardian1Occupation,
-          phone,
-          guardian1WorkPhone,
-          email,
-          guardian1Address,
-          ...guardian2,
-          emergencyName,
-          emergencyRelationship,
-          emergencyPhone,
-          emergencyAltPhone,
-          hasAllergies,
-          allergiesDetails,
-          hasChronicConditions,
-          chronicConditionsDetails,
-          hasSupportNeeds,
-          supportNeedsDetails,
-          doctorNamePhone,
-          medicalAidDetails,
-          feePolicyAccepted,
-          declarationAccepted,
-          medicalConsentAccepted,
-          guardian1Signature,
-          guardian2Signature,
-          signedAt,
-          comments,
-          documents: verifiedDocs.length ? { create: verifiedDocs } : undefined,
-        },
-        include: { documents: true },
-      });
+    // The same family sending the same learner's form twice (a double click) gets the first one's reference.
+    const { saved, fresh } = await once(`application:${email}:${studentName.toLowerCase()}:${targetGrade}`, async () => {
+      const same = await prisma.application.findFirst({ where: { email, studentName, targetGrade, createdAt: recent() }, include: { documents: true }, orderBy: { id: 'desc' } });
+      if (same) return { saved: same, fresh: false };
+      if (verifiedDocs.length) {
+        const existing = await prisma.applicationDocument.findFirst({
+          where: { storageKey: { in: verifiedDocs.map((d) => d.storageKey) } },
+          select: { id: true },
+        });
+        if (existing) {
+          throw new v.HttpError(400, 'One or more uploaded documents are already attached to another application. Please re-upload.');
+        }
+      }
 
-      const year = signedAt.getUTCFullYear();
-      const referenceCode = `BHGA-${year}-${String(created.id).padStart(4, '0')}`;
-      return tx.application.update({
-        where: { id: created.id },
-        data: { referenceCode },
-        include: { documents: true },
+      const created = await prisma.$transaction(async (tx) => {
+        const created = await tx.application.create({
+          data: {
+            academicYear,
+            startDate,
+            targetGrade,
+            pathway,
+            studentName,
+            preferredName,
+            studentDob,
+            gender,
+            nationality,
+            studentIdNumber,
+            homeLanguages,
+            currentCurriculum,
+            address,
+            citySuburbPostal,
+            previousSchooling,
+            previousSchoolName,
+            previousSchoolLocation,
+            lastGradeCompleted,
+            reasonForLeaving,
+            parentName,
+            guardian1Relationship,
+            guardian1RelationshipOther,
+            guardian1IdNumber,
+            guardian1Occupation,
+            phone,
+            guardian1WorkPhone,
+            email,
+            guardian1Address,
+            ...guardian2,
+            emergencyName,
+            emergencyRelationship,
+            emergencyPhone,
+            emergencyAltPhone,
+            hasAllergies,
+            allergiesDetails,
+            hasChronicConditions,
+            chronicConditionsDetails,
+            hasSupportNeeds,
+            supportNeedsDetails,
+            doctorNamePhone,
+            medicalAidDetails,
+            feePolicyAccepted,
+            declarationAccepted,
+            medicalConsentAccepted,
+            guardian1Signature,
+            guardian2Signature,
+            signedAt,
+            comments,
+            documents: verifiedDocs.length ? { create: verifiedDocs } : undefined,
+          },
+          include: { documents: true },
+        });
+
+        const year = signedAt.getUTCFullYear();
+        const referenceCode = `BHGA-${year}-${String(created.id).padStart(4, '0')}`;
+        return tx.application.update({
+          where: { id: created.id },
+          data: { referenceCode },
+          include: { documents: true },
+        });
       });
+      return { saved: created, fresh: true };
     });
 
     res.status(201).json({
@@ -312,6 +336,7 @@ router.post('/applications', async (req, res, next) => {
       referenceCode: saved.referenceCode,
       documentsUploaded: saved.documents.length,
     });
+    if (!fresh) return;
 
     const uploadedDocLabels = Object.entries(DOCUMENT_TYPES)
       .filter(([k]) => countsByType[k] > 0)
@@ -399,8 +424,12 @@ router.post('/consultations', async (req, res, next) => {
     };
     const day = data.preferredDate.getUTCDay();
     if (day === 0 || day === 6) throw new v.HttpError(400, 'Consultations run Monday to Friday. Please choose a weekday.');
-    const saved = await prisma.consultation.create({ data });
+    const { saved, fresh } = await once(`consultation:${data.email}`, async () => {
+      const same = await prisma.consultation.findFirst({ where: { email: data.email, preferredDate: data.preferredDate, preferredTime: data.preferredTime, createdAt: recent() }, orderBy: { id: 'desc' } });
+      return same ? { saved: same, fresh: false } : { saved: await prisma.consultation.create({ data }), fresh: true };
+    });
     res.status(201).json({ ok: true, id: saved.id });
+    if (!fresh) return;
 
     const when = `${data.preferredDate.toISOString().slice(0, 10)}, ${data.preferredTime}`;
     notify(

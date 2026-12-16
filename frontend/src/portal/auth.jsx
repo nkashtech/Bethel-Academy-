@@ -22,7 +22,12 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('bhga:signed-out', out)
   }, [])
   // Keep the page language in step with the account.
-  useEffect(() => { if (user?.language) localStorage.setItem('bhgaLang', user.language) }, [user?.language])
+  // The storage event only reaches other tabs, so tell this one too: no refresh needed after signing in.
+  useEffect(() => {
+    if (!user?.language) return
+    localStorage.setItem('bhgaLang', user.language)
+    window.dispatchEvent(new Event('bhgaLang'))
+  }, [user?.language, user?.id])
 
   const signedIn = useCallback(({ token, user: u }) => {
     localStorage.setItem(TOKEN_KEY, token)

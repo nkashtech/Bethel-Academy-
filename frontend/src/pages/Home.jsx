@@ -245,7 +245,7 @@ export default function Home() {
                     <img src={photos[p.photo]} alt="" loading="lazy" className="h-full w-full object-cover transition duration-[1.2s] ease-premium group-hover:scale-110" />
                     <div className="absolute inset-0 bg-gradient-to-t from-royal-night/80 via-royal-night/10 to-transparent" />
                     <span className="absolute bottom-3 left-4 rounded-full bg-paper/95 px-3 py-1 text-[12px] font-bold text-[#14304A] backdrop-blur">{p.grades}</span>
-                    <span className="absolute right-4 top-4 font-serif text-4xl font-bold text-white/30">0{i + 1}</span>
+                    <span className="absolute right-4 top-4 font-serif text-4xl font-bold text-white/60">0{i + 1}</span>
                   </div>
                   <div className="flex flex-1 flex-col p-6">
                     <h3 className="font-serif text-[1.7rem] font-semibold leading-tight text-royal-ink">{p.phase}</h3>

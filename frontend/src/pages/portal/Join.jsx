@@ -98,7 +98,7 @@ export default function Join() {
         const { data } = await portalApi.patch('/auth/me', { acceptConduct: true })
         setUser(data.user)
       }
-      navigate(`/portal/room/${c.id}`, { state: prefs })
+      navigate(`/portal/room/${c.id}`, { state: { ...prefs, code: c.code, startsAt: c.startsAt, title: c.title } })
     } catch (err) { toast.error(portalError(err)) }
   }
 
@@ -128,7 +128,7 @@ export default function Join() {
                 <p className="mt-2 text-[12px] font-semibold uppercase tracking-wider text-gold-bright">{c.subject}{c.syllabusCode ? ` ${c.syllabusCode}` : ''}</p>
                 <p className="font-serif text-3xl font-semibold">{c.title}</p>
                 <p className="mt-1 text-white/70">{c.teacher?.name}</p>
-                {c.state === 'scheduled' && <p className="mt-3 rounded-xl bg-white/10 p-3 text-[13px]">{L('The waiting room opens 15 minutes before the start. Check your microphone now and come back then.', 'La salle d’attente ouvre 15 minutes avant. Testez votre micro maintenant.')}</p>}
+                {c.state === 'scheduled' && <p className="mt-3 rounded-xl bg-white/10 p-3 text-[13px]">{L('The waiting room opens 15 minutes before the start. Check your microphone, then go in: you will wait on a countdown and enter by yourself when it opens.', 'La salle d’attente ouvre 15 minutes avant. Testez votre micro puis entrez : vous attendrez avec un compte à rebours.')}</p>}
                 {(c.state === 'ended' || c.state === 'missed') && <p className="mt-3 rounded-xl bg-white/10 p-3 text-[13px]">{L('This class has finished.', 'Ce cours est terminé.')}</p>}
               </div>
               <div className="grid gap-4 rounded-3xl border border-line bg-surface p-6 sm:grid-cols-2">
@@ -145,7 +145,7 @@ export default function Join() {
                 </div>
               )}
               <div className="flex flex-wrap gap-3">
-                <button className="btn-gold" disabled={c.state !== 'live' && c.state !== 'waiting'}>{c.state === 'live' ? L('Join class', 'Rejoindre') : L('Enter waiting room', "Entrer en salle d'attente")}<ArrowRight size={16} /></button>
+                <button className="btn-gold" disabled={!['live', 'waiting', 'scheduled'].includes(c.state)}>{c.state === 'live' ? L('Join class', 'Rejoindre') : L('Enter waiting room', "Entrer en salle d'attente")}<ArrowRight size={16} /></button>
                 <button type="button" className="btn-outline" onClick={() => { setC(null); setCode(''); navigate('/join') }}>{L('Another code', 'Autre code')}</button>
               </div>
             </form>

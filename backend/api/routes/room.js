@@ -31,8 +31,9 @@ const roleIn = (user, c) => (live.isHost(user, c) ? 'host' : live.isStaff(user) 
 
 async function inRoom(req, c) {
   const p = await me(c, req.user.id);
+  // Removing someone also marks them as left, so check for removal first or they would be told to join again.
+  if (p?.removed) throw new v.HttpError(403, 'The teacher removed you from this class.');
   if (!p || !p.joinedAt || p.leftAt) throw new v.HttpError(409, 'You are not in this class. Join it again.');
-  if (p.removed) throw new v.HttpError(403, 'The teacher removed you from this class.');
   return p;
 }
 
@@ -102,6 +103,9 @@ router.post('/classes/:id/join', h(async (req, res) => {
   await sweep(c);
   const existing = await me(c, u.id);
   if (existing?.removed) throw new v.HttpError(403, 'The teacher removed you from this class.');
+  // A learner may enter their own phase's classes, or another one with the code their teacher gave them.
+  const code = typeof req.body?.code === 'string' ? req.body.code.trim().toUpperCase() : '';
+  if (role === 'learner' && c.phase !== u.phase && !existing?.joinedAt && code !== c.code) throw new v.HttpError(404, 'Class not found. Use the class code your teacher gave you.');
   if (role === 'learner' && !(existing && !existing.leftAt)) {
     const count = await prisma.liveParticipant.count({ where: { liveClassId: c.id, leftAt: null, joinedAt: { not: null }, user: { role: 'LEARNER' } } });
     if (count >= MAX_LEARNERS) throw new v.HttpError(409, `This class is full (${MAX_LEARNERS} learners).`);
@@ -126,7 +130,10 @@ router.get('/classes/:id/room', h(async (req, res) => {
   let c = await load(req);
   const u = req.user;
   // Once the teacher ends the class everyone's next check says so.
-  if (c.status === 'ENDED' || c.status === 'CANCELLED') return res.json({ class: live.classView(c), over: true });
+  if (c.status === 'ENDED' || c.status === 'CANCELLED') {
+    if (!live.isStaff(u) && !(await me(c, u.id))) throw new v.HttpError(404, 'Class not found.');
+    return res.json({ class: live.classView(c, { withCode: live.isStaff(u) }), over: true });
+  }
   const p = await inRoom(req, c);
   const now = new Date();
   const role = roleIn(u, c);
@@ -138,9 +145,10 @@ router.get('/classes/:id/room', h(async (req, res) => {
     data: { lastSeenAt: now, ...(counting ? { seconds: { increment: gap } } : {}), ...(counting && role === 'learner' && !p.firstJoinAt ? { firstJoinAt: now } : {}) },
   });
   await sweep(c);
-  if (c.status === 'LIVE' && role !== 'host' && now > new Date(live.endOf(c).getTime() + 30 * 60000)) {
+  if (c.status === 'LIVE' && role !== 'host') {
     await live.closeAbandoned();
     c = await load(req);
+    if (c.status === 'ENDED') return res.json({ class: live.classView(c, { withCode: role !== 'learner' }), over: true });
   }
 
   const after = { signal: Number(req.query.signal) || 0, chat: Number(req.query.chat) || 0, caption: Number(req.query.caption) || 0 };
@@ -171,7 +179,8 @@ router.get('/classes/:id/room', h(async (req, res) => {
     class: live.classView(c),
     role,
     me: { canSpeak: mine.canSpeak, handRaised: Boolean(mine.handRaisedAt), audioOnly: mine.audioOnly },
-    hostPresent: people.some((x) => x.userId === c.teacherId),
+    // Quicker than the 20-second sweep, so a short Wi-Fi drop on the teacher's side shows straight away.
+    hostPresent: people.some((x) => x.userId === c.teacherId && now - x.lastSeenAt < live.HOST_AWAY_MS),
     people: people.map((x) => ({
       userId: x.userId, name: x.displayName, role: x.userId === c.teacherId ? 'host' : x.user.role === 'LEARNER' ? 'learner' : 'staff',
       joinedAt: x.joinedAt, handRaisedAt: x.handRaisedAt, canSpeak: x.canSpeak, audioOnly: x.audioOnly,
@@ -289,7 +298,9 @@ router.post('/classes/:id/polls/:pollId/vote', h(async (req, res) => {
   if (!poll || !poll.open) throw new v.HttpError(409, 'This poll has closed.');
   const choice = Number(req.body?.choice);
   if (!Number.isInteger(choice) || choice < 0 || choice >= poll.options.length) throw new v.HttpError(400, 'Choose one of the answers.');
-  await prisma.liveVote.upsert({ where: { pollId_userId: { pollId: poll.id, userId: req.user.id } }, create: { pollId: poll.id, userId: req.user.id, choice }, update: { choice } });
+  // One answer each: it cannot be changed once given.
+  await prisma.liveVote.create({ data: { pollId: poll.id, userId: req.user.id, choice } })
+    .catch((err) => { if (err.code === 'P2002') throw new v.HttpError(409, 'You have already answered this poll.'); throw err; });
   res.json({ ok: true });
 }));
 

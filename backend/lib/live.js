@@ -6,8 +6,10 @@ const WAITING_MIN = 15;
 const LATE_MIN = 10;
 // A browser that stopped checking in this long ago has left the room.
 const STALE_MS = 20000;
-// A class left running this long after its planned end, with no teacher in it, is closed.
+// A live class whose teacher has been gone this long is closed.
 const AUTO_END_MIN = 30;
+// The teacher counts as away (learners see "reconnecting") after this long without checking in.
+const HOST_AWAY_MS = 8000;
 
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newCode = () => Array.from(crypto.randomBytes(6), (b) => CODE_LETTERS[b % CODE_LETTERS.length]).join('');
@@ -55,14 +57,15 @@ async function canSee(user, c) {
 
 const childrenOf = (parent) => prisma.user.findMany({ where: { role: 'LEARNER', active: true, guardianEmail: parent.email }, orderBy: { name: 'asc' } });
 
-// Closes classes nobody ended: on Vercel nothing runs between requests, so lists and rooms tidy up as they are read.
+// Closes classes the teacher left without ending: once the teacher has been gone 30 minutes (or never came back after
+// starting it). On Vercel nothing runs between requests, so lists and rooms tidy up as they are read.
 async function closeAbandoned() {
   const cutoff = new Date(Date.now() - AUTO_END_MIN * 60000);
-  const running = await prisma.liveClass.findMany({ where: { status: 'LIVE', startsAt: { lt: cutoff } } });
+  const running = await prisma.liveClass.findMany({ where: { status: 'LIVE', OR: [{ startedAt: { lt: cutoff } }, { startedAt: null, startsAt: { lt: cutoff } }] } });
   for (const c of running) {
-    if (endOf(c) > cutoff) continue;
     const host = await prisma.liveParticipant.findUnique({ where: { liveClassId_userId: { liveClassId: c.id, userId: c.teacherId } } });
-    if (host && !host.leftAt && host.lastSeenAt > new Date(Date.now() - STALE_MS)) continue;
+    const lastSeen = host?.lastSeenAt || c.startedAt || c.startsAt;
+    if (lastSeen > cutoff) continue;
     await endClass(c);
   }
 }
@@ -95,7 +98,8 @@ async function register(c) {
     const auto = autoMark(c, part);
     return {
       userId: user.id, name: user.name, grade: user.grade, guardianEmail: user.guardianEmail,
-      joinedAt: part?.firstJoinAt || null, minutes: Math.round((part?.seconds || 0) / 60), auto, status: part?.status || auto, marked: Boolean(part?.status),
+      // marked: a teacher chose this mark. Publishing freezes automatic marks too, but they stay "auto".
+      joinedAt: part?.firstJoinAt || null, minutes: Math.round((part?.seconds || 0) / 60), auto, status: part?.status || auto, marked: Boolean(part?.status && part?.markedById),
     };
   }).sort((x, y) => x.name.localeCompare(y.name));
 }
@@ -124,4 +128,4 @@ async function history(learner, { publishedOnly = false, days = 90 } = {}) {
   return { rows: out, rate: out.length ? Math.round((attended / out.length) * 100) : null, late: out.filter((r) => r.status === 'LATE').length };
 }
 
-module.exports = { WAITING_MIN, LATE_MIN, STALE_MS, uniqueCode, stateOf, autoMark, endOf, classView, isHost, isStaff, canManage, canSee, childrenOf, closeAbandoned, endClass, register, history };
+module.exports = { WAITING_MIN, LATE_MIN, STALE_MS, HOST_AWAY_MS, uniqueCode, stateOf, autoMark, endOf, classView, isHost, isStaff, canManage, canSee, childrenOf, closeAbandoned, endClass, register, history };

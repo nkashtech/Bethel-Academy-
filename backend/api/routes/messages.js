@@ -88,7 +88,8 @@ router.get('/messages/contacts', h(async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
   const where = contactsWhere(req.user);
   const users = await prisma.user.findMany({
-    where: q ? { AND: [where, { OR: [{ name: { contains: q } }, { email: { contains: q } }] }] } : where,
+    // Only staff may search by email: otherwise learners and parents could work out teachers' addresses.
+    where: q ? { AND: [where, isStaff(req.user) ? { OR: [{ name: { contains: q } }, { email: { contains: q } }] } : { name: { contains: q } }] } : where,
     orderBy: [{ role: 'asc' }, { name: 'asc' }], take: 60, select: { id: true },
   });
   const map = await people(users.map((u) => u.id));

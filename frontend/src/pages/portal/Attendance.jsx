@@ -28,7 +28,7 @@ function Registers() {
       <Bi en="Attendance registers" fr="Registres de présence" className="mb-6 font-serif text-4xl font-semibold text-royal-ink" />
       <Panel>
         {classes === null ? <p className="text-ink-muted">Loading…</p> : classes.length ? (
-          <ul className="space-y-3">{classes.map((c) => <ClassRow key={c.id} c={c} showDay showPhase action={<Link to={`/portal/attendance/${c.id}`} className={c.attendancePublishedAt ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}>{c.attendancePublishedAt ? L('Open register', 'Ouvrir') : L('Review & publish', 'Vérifier et publier')}</Link>} />)}</ul>
+          <ul className="space-y-3">{classes.map((c) => <ClassRow key={c.id} c={c} showDay showPhase action={<><Link to={`/portal/attendance/${c.id}`} className={c.attendancePublishedAt ? 'btn-outline btn-sm' : 'btn-gold btn-sm'}>{c.attendancePublishedAt ? L('Open register', 'Ouvrir') : L('Review & publish', 'Vérifier et publier')}</Link>{c.state === 'ended' && <Link to={`/portal/transcript/${c.id}`} className="btn-outline btn-sm">{L('Transcript', 'Transcription')}</Link>}</>} />)}</ul>
         ) : <Empty>{L('Registers appear here after a class has been held.', 'Les registres apparaissent après un cours.')}</Empty>}
       </Panel>
     </>
@@ -101,7 +101,12 @@ function Register({ id }) {
                       <button key={k} role="radio" aria-checked={r.status === k} onClick={() => mark([{ userId: r.userId, status: k }])} className={`rounded-full px-3 py-1 text-[12px] font-bold transition ${r.status === k ? cls : 'text-ink-muted hover:bg-royal-soft'}`}>{L(en, fr)}</button>
                     ))}
                   </div>
-                  {!r.marked && <span className="ml-2 text-[11px] text-ink-muted">{L('auto', 'auto')}</span>}
+                  {r.marked ? (
+                    <span className="ml-2 inline-flex items-center gap-2 text-[11.5px]">
+                      <span className="rounded-full bg-gold-cream px-2 py-0.5 font-semibold text-gold-deep">{L('Marked by teacher', 'Marqué par l’enseignant')}</span>
+                      <button type="button" onClick={() => mark([{ userId: r.userId, status: null }])} className="font-semibold text-royal-text underline hover:text-gold-deep" title={L(`Automatic mark: ${r.auto.toLowerCase()}`, `Automatique : ${r.auto.toLowerCase()}`)}>{L('Reset to automatic', 'Revenir à l’automatique')}</button>
+                    </span>
+                  ) : <span className="ml-2 rounded-full bg-canvas px-2 py-0.5 text-[11px] font-semibold text-ink-muted">{L('auto', 'auto')}</span>}
                 </td>
               </tr>
             ))}

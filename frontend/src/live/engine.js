@@ -12,6 +12,7 @@ import { API_URL, portalApi, TOKEN_KEY } from '../services/api'
 const FALLBACK_ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }]
 const RESTARTS = 3
 const DROPPED_MS = 5000
+const RETRY_MS = 4000
 // Upload per learner. The teacher sends one copy to each, so these stay modest.
 export const BITRATE = { camera: 320000, screen: 650000, board: 300000 }
 
@@ -76,6 +77,7 @@ export class Room {
     this.messages = []
     this.captions = []
     this.peers = new Map()
+    this.retries = new Map()
     this.data = null
     this.ice = FALLBACK_ICE
     this.relay = false
@@ -298,8 +300,8 @@ export class Room {
       const s = pc.connectionState
       peer.state = s === 'disconnected' ? 'reconnecting' : s
       clearTimeout(dropped)
-      if (s === 'connected') peer.restarts = 0
-      if (s === 'failed') this.restart(peer)
+      if (s === 'connected') { peer.restarts = 0; this.retries.delete(peer.id) }
+      if (s === 'failed') { peer.failedAt = Date.now(); this.restart(peer) }
       if (s === 'disconnected') dropped = setTimeout(() => { if (pc.connectionState === 'disconnected') this.restart(peer) }, DROPPED_MS)
       this.emit()
     }
@@ -317,7 +319,7 @@ export class Room {
   }
 
   restart(peer) {
-    if (this.peers.get(peer.id) !== peer || peer.restarts >= RESTARTS) { peer.state = 'failed'; this.emit(); return }
+    if (this.peers.get(peer.id) !== peer || peer.restarts >= RESTARTS) { peer.state = 'failed'; peer.failedAt = Date.now(); this.emit(); return }
     peer.restarts += 1
     this.offer(peer, true).catch(() => {})
   }
@@ -338,6 +340,14 @@ export class Room {
     for (const person of others) {
       let peer = this.peers.get(person.userId)
       if (peer && peer.joinedAt !== person.joinedAt) { this.closePeer(peer); peer = null }
+      // Gave up after a network drop: once the learner is still checking in, start a fresh connection.
+      // Each retry waits twice as long (up to a minute), so a learner whose network blocks video is not hammered.
+      const tries = this.retries.get(person.userId) || 0
+      if (peer && peer.state === 'failed' && Date.now() - (peer.failedAt || 0) > Math.min(60000, RETRY_MS * 2 ** tries)) {
+        this.retries.set(person.userId, tries + 1)
+        this.closePeer(peer)
+        peer = null
+      }
       if (!peer) {
         peer = this.makePeer(person)
         this.offer(peer).catch(() => { peer.state = 'failed'; this.emit() })
@@ -452,7 +462,10 @@ export class Room {
       const status = err?.response?.status
       if (status === 403) { this.removed = true; this.stop(); this.onChange?.(); return }
       // Swept out after a sleeping laptop or a lost connection: sit back down.
-      if (status === 409) await this.post('/join', { displayName: this.displayName, audioOnly: this.audioOnly }).catch(() => {})
+      if (status === 409) {
+        const again = await this.post('/join', { displayName: this.displayName, audioOnly: this.audioOnly }).then(() => 0, (e) => e?.response?.status)
+        if (again === 403) { this.removed = true; this.stop(); this.onChange?.(); return }
+      }
     }
     if (!this.stopped) this.timer = setTimeout(() => this.tick(), quick ? 1000 : 2000)
   }

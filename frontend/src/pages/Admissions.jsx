@@ -1,6 +1,7 @@
 import { Clock, Mail, MessageCircle, Phone, Video } from 'lucide-react'
 import { photos, school, telHref } from '../content/site'
 import { PageHero } from '../components/ui'
+import { BankingCard } from '../components/Banking'
 import { ConsultationForm } from '../components/Forms'
 import EnrollmentApplicationForm from '../components/EnrollmentApplicationForm'
 
@@ -22,6 +23,10 @@ export default function Admissions() {
 
       <section className="py-16 sm:py-20">
         <div className="wrap space-y-12">
+          <BankingCard>
+            <p className="mt-2 max-w-3xl text-ink-soft">The once-off registration fee is {school.registrationFee}. You can pay before or after you apply, then upload or email the proof of payment.</p>
+          </BankingCard>
+
           {/* Full-width multi-step Student Registration & Enrollment Form */}
           <div id="apply" className="scroll-mt-28 rounded-[2.25rem] border border-line bg-surface p-5 shadow-soft sm:p-10">
             <div className="mb-8 border-b border-line pb-6">
@@ -46,9 +51,9 @@ export default function Admissions() {
                     const inner = (
                       <>
                         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 text-gold"><c.icon size={20} /></span>
-                        <span>
-                          <span className="block text-[12px] font-semibold uppercase tracking-wider text-white/55">{c.label}</span>
-                          <span className="block font-medium">{c.value}</span>
+                        <span className="min-w-0">
+                          <span className="block text-[12px] font-semibold uppercase tracking-wider text-white/60">{c.label}</span>
+                          <span className="block font-medium [overflow-wrap:anywhere]">{c.value}</span>
                         </span>
                       </>
                     )

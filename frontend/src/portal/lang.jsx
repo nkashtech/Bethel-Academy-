@@ -17,9 +17,10 @@ export function LangProvider({ children }) {
   }, [lang])
   // The account's saved language arrives after sign-in.
   useEffect(() => {
-    const on = (e) => { if (e.key === 'bhgaLang') setLang(read()) }
+    const on = (e) => { if (e.type === 'bhgaLang' || e.key === 'bhgaLang') setLang(read()) }
     window.addEventListener('storage', on)
-    return () => window.removeEventListener('storage', on)
+    window.addEventListener('bhgaLang', on)
+    return () => { window.removeEventListener('storage', on); window.removeEventListener('bhgaLang', on) }
   }, [])
   const value = useMemo(() => ({ lang, setLang, L: (en, fr) => (lang === 'fr' && fr ? fr : en) }), [lang])
   return <LangContext.Provider value={value}>{children}</LangContext.Provider>

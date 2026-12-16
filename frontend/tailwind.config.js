@@ -9,6 +9,8 @@ export default {
   darkMode: 'class',
   theme: {
     extend: {
+      // short: phones held sideways, where height is what runs out (used in the live classroom).
+      screens: { short: { raw: '(max-height: 500px)' } },
       colors: {
         royal: { DEFAULT: v('royal'), deep: v('royal-deep'), ink: v('royal-ink'), night: v('royal-night'), soft: v('royal-soft'), mist: v('royal-mist'), text: v('royal-text') },
         gold: { DEFAULT: v('gold'), bright: v('gold-bright'), deep: v('gold-deep'), soft: v('gold-soft'), cream: v('gold-cream') },

@@ -72,8 +72,8 @@ export default function AdminHome({ d }) {
   const fresh = adm.byStatus.NEW + adm.enquiriesNew + adm.consultationsNew
   const maxGrade = Math.max(1, ...adm.byGrade.map((g) => g.applications))
   const todo = [
-    adm.byStatus.NEW > 0 && <Attention key="new" icon={Inbox} to="/portal/admissions" action={L('Open', 'Ouvrir')}>{L(`${adm.byStatus.NEW} new application${adm.byStatus.NEW === 1 ? '' : 's'} to answer`, `${adm.byStatus.NEW} candidature(s) à traiter`)}{adm.enquiriesNew + adm.consultationsNew ? L(`, plus ${adm.enquiriesNew} enquir${adm.enquiriesNew === 1 ? 'y' : 'ies'} and ${adm.consultationsNew} consultation request${adm.consultationsNew === 1 ? '' : 's'}`, ` et ${adm.enquiriesNew + adm.consultationsNew} demande(s)`) : ''}.</Attention>,
-    adm.byStatus.CONTACTED > 0 && <Attention key="enrol" icon={GraduationCap} to="/portal/admissions" action={L('Enrol', 'Inscrire')}>{L(`${adm.byStatus.CONTACTED} contacted famil${adm.byStatus.CONTACTED === 1 ? 'y is' : 'ies are'} waiting to be enrolled.`, `${adm.byStatus.CONTACTED} famille(s) contactée(s) à inscrire.`)}</Attention>,
+    adm.byStatus.NEW > 0 && <Attention key="new" icon={Inbox} to="/portal/admissions?status=NEW" action={L('Open', 'Ouvrir')}>{L(`${adm.byStatus.NEW} new application${adm.byStatus.NEW === 1 ? '' : 's'} to answer`, `${adm.byStatus.NEW} candidature(s) à traiter`)}{adm.enquiriesNew + adm.consultationsNew ? L(`, plus ${adm.enquiriesNew} enquir${adm.enquiriesNew === 1 ? 'y' : 'ies'} and ${adm.consultationsNew} consultation request${adm.consultationsNew === 1 ? '' : 's'}`, ` et ${adm.enquiriesNew + adm.consultationsNew} demande(s)`) : ''}.</Attention>,
+    adm.waitingToEnrol > 0 && <Attention key="enrol" icon={GraduationCap} to="/portal/admissions?status=waiting" action={L('Enrol', 'Inscrire')}>{L(`${adm.waitingToEnrol} application${adm.waitingToEnrol === 1 ? ' is' : 's are'} waiting to be enrolled (${adm.byStatus.NEW} new, ${adm.byStatus.CONTACTED} contacted).`, `${adm.waitingToEnrol} candidature(s) à inscrire (${adm.byStatus.NEW} nouvelles, ${adm.byStatus.CONTACTED} contactées).`)}</Attention>,
     cls.unpublished.length > 0 && <Attention key="reg" icon={ClipboardCheck} to="/portal/attendance" action={L('Registers', 'Registres')}>{L(`${cls.unpublished.length} class register${cls.unpublished.length === 1 ? ' is' : 's are'} not published yet, so parents cannot see that attendance.`, `${cls.unpublished.length} registre(s) non publiés.`)}</Attention>,
     att.atRisk.length > 0 && <Attention key="risk" icon={AlertTriangle} to={profile(att.atRisk[0].id)} action={L('First one', 'Voir')}>{L(`${att.atRisk.length} learner${att.atRisk.length === 1 ? ' has' : 's have'} attended under ${att.atRiskThreshold}% of classes in the last 30 days (list below).`, `${att.atRisk.length} élève(s) sous ${att.atRiskThreshold} % de présence.`)}</Attention>,
     p.expiredCount > 0 && <Attention key="exp" icon={MailWarning} to={profile(p.expired[0].id)} action={L('Resend', 'Renvoyer')}>{L(`${p.expiredCount} invitation${p.expiredCount === 1 ? '' : 's'} expired before being used: ${p.expired.slice(0, 3).map((x) => x.name).join(', ')}${p.expiredCount > 3 ? '…' : ''}.`, `${p.expiredCount} invitation(s) expirée(s).`)}</Attention>,
@@ -87,10 +87,10 @@ export default function AdminHome({ d }) {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
         <Tile to="/portal/people?role=LEARNER" label={L('Learners', 'Élèves')} value={p.LEARNER} hint={L(`${p.PARENT} parent accounts`, `${p.PARENT} comptes parents`)} />
         <Tile to="/portal/people?role=TEACHER" label={L('Teachers', 'Enseignants')} value={p.TEACHER} hint={L(`${p.ADMIN} admin${p.ADMIN === 1 ? '' : 's'}`, `${p.ADMIN} admin(s)`)} />
-        <Tile label={L('Attendance, 30 days', 'Présence, 30 j')} value={att.rate === null ? '—' : `${att.rate}%`} hint={L(`over ${att.classes} classes held`, `sur ${att.classes} cours`)} tone={att.rate !== null && att.rate < att.atRiskThreshold ? 'alert' : undefined} />
-        <Tile to="/portal/admissions" label={L('New from the website', 'Nouveau sur le site')} value={fresh} hint={L(`${adm.thisWeek} application${adm.thisWeek === 1 ? '' : 's'} this week`, `${adm.thisWeek} cette semaine`)} tone={fresh ? 'gold' : undefined} />
+        <Tile to="/portal/attendance" label={L('Attendance, 30 days', 'Présence, 30 j')} value={att.rate === null ? '—' : `${att.rate}%`} hint={L(`over ${att.classes} classes held`, `sur ${att.classes} cours`)} tone={att.rate !== null && att.rate < att.atRiskThreshold ? 'alert' : undefined} />
+        <Tile to="/portal/admissions?status=NEW" label={L('New from the website', 'Nouveau sur le site')} value={fresh} hint={L(`${adm.thisWeek} application${adm.thisWeek === 1 ? '' : 's'} this week`, `${adm.thisWeek} cette semaine`)} tone={fresh ? 'gold' : undefined} />
         <Tile to="/portal/people?join=waiting" label={L('Waiting to join', 'En attente')} value={p.invited + p.expiredCount} hint={L(`${p.expiredCount} invitation${p.expiredCount === 1 ? '' : 's'} expired`, `${p.expiredCount} expirée(s)`)} tone={p.expiredCount ? 'alert' : undefined} />
-        <Tile label={L('Signed in this week', 'Connectés cette semaine')} value={p.signedInWeek} hint={L(`of ${p.LEARNER + p.PARENT + p.TEACHER + p.ADMIN} active accounts`, `sur ${p.LEARNER + p.PARENT + p.TEACHER + p.ADMIN} comptes`)} />
+        <Tile to="/portal/people?join=week" label={L('Signed in this week', 'Connectés cette semaine')} value={p.signedInWeek} hint={L(`of ${p.LEARNER + p.PARENT + p.TEACHER + p.ADMIN} active accounts`, `sur ${p.LEARNER + p.PARENT + p.TEACHER + p.ADMIN} comptes`)} />
       </div>
 
       <Panel title={L('Needs attention', 'À traiter')} className="mt-6">
@@ -98,12 +98,18 @@ export default function AdminHome({ d }) {
       </Panel>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
-        <Panel title={L('Admissions', 'Admissions')} action={<Link to="/portal/admissions" className="btn-outline btn-sm">{L('Open inbox', 'Ouvrir')}<ArrowRight size={14} /></Link>}>
+        <Panel title={L('Admissions', 'Admissions')} action={<Link to="/portal/admissions?status=NEW" className="btn-outline btn-sm">{L('Open inbox', 'Ouvrir')}<ArrowRight size={14} /></Link>}>
+          <Link to="/portal/admissions?status=waiting" className="mb-3 flex items-center justify-between rounded-2xl border border-gold/60 bg-gold-cream px-4 py-3 transition hover:border-gold">
+            <span className="text-[13px] font-semibold uppercase tracking-wider text-ink-soft">{L('Waiting to enrol', 'À inscrire')}</span>
+            <span className="font-serif text-3xl font-semibold text-royal-ink">{adm.waitingToEnrol}</span>
+          </Link>
           <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label={L('Applications by stage', 'Candidatures par étape')}>
             {[['NEW', L('New', 'Nouvelles')], ['CONTACTED', L('Contacted', 'Contactées')], ['ENROLLED', L('Enrolled', 'Inscrites')], ['CLOSED', L('Closed', 'Closes')]].map(([k, label]) => (
-              <li key={k} className="rounded-2xl bg-canvas px-3 py-3 text-center">
-                <p className="font-serif text-3xl font-semibold text-royal-ink">{adm.byStatus[k]}</p>
-                <p className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted">{label}</p>
+              <li key={k}>
+                <Link to={`/portal/admissions?status=${k}`} className="block rounded-2xl bg-canvas px-3 py-3 text-center transition hover:ring-2 hover:ring-gold">
+                  <p className="font-serif text-3xl font-semibold text-royal-ink">{adm.byStatus[k]}</p>
+                  <p className="text-[12px] font-semibold uppercase tracking-wider text-ink-muted">{label}</p>
+                </Link>
               </li>
             ))}
           </ol>
@@ -116,9 +122,11 @@ export default function AdminHome({ d }) {
               <h3 className="mt-5 text-[12px] font-bold uppercase tracking-wider text-ink-muted">{L('Latest', 'Dernières')}</h3>
               <ul className="mt-1 divide-y divide-line text-[14px]">
                 {adm.latest.map((x) => (
-                  <li key={x.id} className="flex items-center justify-between gap-3 py-2">
+                  <li key={x.id}>
+                    <Link to={`/portal/admissions?open=${x.id}`} className="flex items-center justify-between gap-3 py-2 hover:bg-canvas">
                     <span className="min-w-0"><b className="text-royal-ink">{x.studentName}</b> <span className="text-ink-muted">· {x.targetGrade || phaseLabel(x.pathway)} · {x.parentName}</span></span>
                     <span className="shrink-0 text-[12px] text-ink-muted">{x.status.charAt(0) + x.status.slice(1).toLowerCase()} · {ago(x.createdAt, L)}</span>
+                    </Link>
                   </li>
                 ))}
               </ul>
@@ -185,7 +193,7 @@ export default function AdminHome({ d }) {
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.5fr_1fr]">
         <Panel title={L('All classes today', 'Tous les cours du jour')} action={<Link to="/portal/classes" className="btn-outline btn-sm">{L('Schedule a class', 'Programmer')}</Link>}>
-          {d.today.length ? (
+          {!d ? <p className="text-ink-muted">{L('Loading…', 'Chargement…')}</p> : d.today.length ? (
             <ul className="space-y-3">{d.today.map((c) => <ClassRow key={c.id} c={c} showPhase action={<>
               {c.state !== 'ended' && c.state !== 'cancelled' && c.state !== 'missed' && <JoinButton c={c} observe />}
               {c.state === 'ended' && <Link to={`/portal/attendance/${c.id}`} className="btn-outline btn-sm">{L('Register', 'Registre')}</Link>}

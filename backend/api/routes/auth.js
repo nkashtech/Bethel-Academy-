@@ -22,6 +22,8 @@ router.post('/register', a.h(async (req, res) => {
     passwordHash: await a.hashPassword(a.password(b)),
     language: b.language === 'fr' ? 'fr' : 'en',
     conductAcceptedAt: new Date(),
+    // Registering signs them in, so they have joined: not "never signed in" until a second visit.
+    lastLoginAt: new Date(),
   };
   if (role === 'LEARNER') {
     data.phase = v.text(b, 'phase', 'Academic track', { max: 30 });
@@ -53,17 +55,21 @@ router.post('/login', a.h(async (req, res) => {
 router.post('/forgot', a.h(async (req, res) => {
   const email = v.email(req.body);
   const user = await prisma.user.findUnique({ where: { email } });
+  // Save the link and send the email before replying: on Vercel the function can stop once it has answered.
+  if (user && user.active) await sendReset(user);
   res.json({ ok: true });
-  if (!user || !user.active) return;
+}));
+
+async function sendReset(user) {
   const token = crypto.randomBytes(32).toString('hex');
   await prisma.user.update({ where: { id: user.id }, data: { resetTokenHash: a.sha256(token), resetExpiresAt: new Date(Date.now() + RESET_MINUTES * 60000) } });
   const link = `${site()}/reset-password?token=${token}`;
-  deliver({
+  await deliver({
     to: user.email,
     subject: 'Reset your Edubridge password | Bethel House of God Academy',
     html: layout('Reset your password', `<p>Dear ${esc(user.name)},</p><p>Someone asked to reset the password for your Edubridge account. The link below works for ${RESET_MINUTES} minutes.</p><p><a href="${esc(link)}" style="display:inline-block;background:#D4A853;color:#0F2438;padding:12px 22px;border-radius:99px;font-weight:bold;text-decoration:none">Choose a new password</a></p><p style="color:#7A8592;font-size:13px">If this was not you, ignore this email: your password stays the same.</p>`),
   });
-}));
+}
 
 router.post('/reset', a.h(async (req, res) => {
   const token = typeof req.body?.token === 'string' ? req.body.token : '';
@@ -76,7 +82,11 @@ router.post('/reset', a.h(async (req, res) => {
   res.json({ token: a.signToken(updated), user: a.userView(updated) });
 }));
 
-router.get('/me', a.authenticate, (req, res) => res.json({ user: a.userView(req.user) }));
+// Someone opening the portal on a saved sign-in has joined, even if their account predates lastLoginAt being set.
+router.get('/me', a.authenticate, a.h(async (req, res) => {
+  if (!req.user.lastLoginAt) await prisma.user.update({ where: { id: req.user.id }, data: { lastLoginAt: new Date() } });
+  res.json({ user: a.userView(req.user) });
+}));
 
 // Profile and the defaults the live room starts with (language, low-data mode, captions).
 router.patch('/me', a.authenticate, a.h(async (req, res) => {

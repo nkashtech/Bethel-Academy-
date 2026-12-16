@@ -136,7 +136,7 @@ function Profile({ id, onClose, onChanged, openOther }) {
             {p.role === 'LEARNER' && (
               <>
                 <Section title={L('Attendance, last 90 days', 'Présence, 90 derniers jours')}>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-4">
                     <Mini label={L('Attended', 'Présence')} value={data.attendance.rate === null ? '—' : `${data.attendance.rate}%`} tone={data.attendance.rate !== null && data.attendance.rate < 75 ? 'warn' : undefined} />
                     <Mini label={L('Classes', 'Cours')} value={data.attendance.classes} />
                     <Mini label={L('Absent', 'Absent')} value={data.attendance.absent} tone={data.attendance.absent ? 'warn' : undefined} />
@@ -227,6 +227,7 @@ export default function People() {
   const [params, setParams] = useSearchParams()
   const [role, setRole] = useState(params.get('role') || '')
   const [waiting, setWaiting] = useState(params.get('join') === 'waiting')
+  const [week, setWeek] = useState(params.get('join') === 'week')
   const [q, setQ] = useState('')
   const [people, setPeople] = useState(null)
   const [form, setForm] = useState(blank)
@@ -235,6 +236,12 @@ export default function People() {
   const openId = Number(params.get('open')) || null
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
   const open = (id) => setParams((p) => { const n = new URLSearchParams(p); if (id) n.set('open', id); else n.delete('open'); return n })
+  // The role tab is part of the address, so it can be shared and survives a refresh.
+  const pickRole = (k) => { setRole(k); setParams((p) => { const n = new URLSearchParams(p); if (k) n.set('role', k); else n.delete('role'); return n }, { replace: true }) }
+  const pickJoin = (kind, on) => {
+    if (kind === 'waiting') { setWaiting(on); if (on) setWeek(false) } else { setWeek(on); if (on) setWaiting(false) }
+    setParams((p) => { const n = new URLSearchParams(p); if (on) n.set('join', kind); else n.delete('join'); return n }, { replace: true })
+  }
 
   const load = () => portalApi.get('/people', { params: { ...(role ? { role } : {}), ...(q ? { q } : {}) } }).then(({ data }) => setPeople(data.people)).catch((err) => toast.error(portalError(err)))
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t) }, [role, q]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -251,7 +258,8 @@ export default function People() {
     } catch (err) { toast.error(portalError(err)) } finally { setBusy(false) }
   }
 
-  const shown = (people || []).filter((p) => !waiting || p.join !== 'joined')
+  const weekAgo = Date.now() - 7 * 86400000
+  const shown = (people || []).filter((p) => (!waiting || p.join !== 'joined') && (!week || (p.lastLoginAt && new Date(p.lastLoginAt) > weekAgo)))
   const counts = (people || []).reduce((n, p) => ({ ...n, [p.join]: (n[p.join] || 0) + 1 }), {})
 
   return (
@@ -283,9 +291,10 @@ export default function People() {
         </Panel>
         <Panel>
           <div className="mb-4 flex flex-wrap gap-3">
-            <div className="inline-flex flex-wrap gap-1 rounded-full border border-line p-1">{ROLES.map(([k, en, fr]) => <button key={k} onClick={() => setRole(k)} className={`rounded-full px-3 py-1.5 text-[13px] font-semibold ${role === k ? 'bg-royal text-white' : 'text-ink-soft hover:bg-royal-soft'}`}>{L(en, fr)}</button>)}</div>
+            <div className="inline-flex flex-wrap gap-1 rounded-full border border-line p-1">{ROLES.map(([k, en, fr]) => <button key={k} onClick={() => pickRole(k)} aria-pressed={role === k} className={`rounded-full px-3 py-1.5 text-[13px] font-semibold ${role === k ? 'bg-royal text-white' : 'text-ink-soft hover:bg-royal-soft'}`}>{L(en, fr)}</button>)}</div>
             <label className="relative min-w-[14rem] flex-1"><span className="sr-only">{L('Search by name, email or ID', 'Rechercher')}</span><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" /><input className="input !py-2 !pl-9" placeholder={L('Search name, email or ID', 'Nom, e-mail ou ID')} value={q} onChange={(e) => setQ(e.target.value)} /></label>
-            <label className="flex items-center gap-2 text-[13px] font-semibold text-ink-soft"><input type="checkbox" checked={waiting} onChange={(e) => setWaiting(e.target.checked)} className="h-4 w-4 accent-[#2B5B84]" />{L(`Waiting to join (${(counts.invited || 0) + (counts.expired || 0) + (counts.never || 0)})`, `En attente (${(counts.invited || 0) + (counts.expired || 0) + (counts.never || 0)})`)}</label>
+            <label className="flex items-center gap-2 text-[13px] font-semibold text-ink-soft"><input type="checkbox" checked={waiting} onChange={(e) => pickJoin('waiting', e.target.checked)} className="h-4 w-4 accent-[#2B5B84]" />{L(`Waiting to join (${(counts.invited || 0) + (counts.expired || 0) + (counts.never || 0)})`, `En attente (${(counts.invited || 0) + (counts.expired || 0) + (counts.never || 0)})`)}</label>
+            <label className="flex items-center gap-2 text-[13px] font-semibold text-ink-soft"><input type="checkbox" checked={week} onChange={(e) => pickJoin('week', e.target.checked)} className="h-4 w-4 accent-[#2B5B84]" />{L('Signed in this week', 'Connectés cette semaine')}</label>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[700px] text-left text-[14px]">

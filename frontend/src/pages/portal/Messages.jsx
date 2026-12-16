@@ -30,7 +30,21 @@ const when = (d, lang) => (new Date(d).toLocaleDateString('en-CA', { timeZone: S
 
 // Messages between learners, parents and staff. Learners reach teachers, the office and their own parent;
 // parents reach staff and their own children; staff reach anyone. Admins can review learners' conversations.
+// On phones the keyboard covers the bottom of the page in some browsers (iPhone Safari): follow the visible height.
+function useVisibleHeight() {
+  const [h, setH] = useState(null)
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return undefined
+    const on = () => setH(window.innerWidth < 768 && vv.height < window.innerHeight - 80 ? vv.height : null)
+    vv.addEventListener('resize', on)
+    return () => vv.removeEventListener('resize', on)
+  }, [])
+  return h
+}
+
 export default function Messages() {
+  const visible = useVisibleHeight()
   const { user } = useAuth()
   const { L, lang } = useLang()
   const [params, setParams] = useSearchParams()
@@ -75,7 +89,7 @@ export default function Messages() {
         <p className="flex max-w-xl items-center gap-2 text-[12.5px] text-ink-muted"><ShieldCheck size={16} className="shrink-0 text-gold-deep" />{L('Messages are kept by the school. Conversations with learners can be reviewed for safeguarding.', 'Les messages sont conservés par l’école. Les conversations avec les élèves peuvent être relues pour leur protection.')}</p>
       </div>
       {/* On a phone with a conversation open the heading is hidden, so the panel can take the whole screen. */}
-      <div className={`grid min-h-[420px] md:h-[calc(100dvh-13rem)] md:min-h-[480px] ${openId || picking ? 'h-[calc(100dvh-8rem)]' : 'h-[calc(100dvh-13rem)]'} overflow-hidden rounded-3xl border border-line bg-surface shadow-soft md:grid-cols-[20rem_1fr]`}>
+      <div style={visible && (openId || picking) ? { height: `${visible - 16}px`, minHeight: 0 } : undefined} className={`grid min-h-[420px] md:h-[calc(100dvh-13rem)] md:min-h-[480px] ${openId || picking ? 'h-[calc(100dvh-8rem)]' : 'h-[calc(100dvh-13rem)]'} overflow-hidden rounded-3xl border border-line bg-surface shadow-soft md:grid-cols-[20rem_1fr]`}>
         <aside className={`min-h-0 flex-col border-r border-line ${openId || picking ? 'hidden md:flex' : 'flex'}`}>
           <div className="flex items-center gap-2 border-b border-line p-3">
             {admin ? (
@@ -275,12 +289,13 @@ function Thread({ id, me, L, lang, onBack, onChange }) {
           <textarea
             id="msg-box" rows={1} value={text} maxLength={2000} onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
+            onFocus={(e) => { const form = e.target.form; setTimeout(() => form?.scrollIntoView({ block: 'end', behavior: 'smooth' }), 300) }}
             placeholder={L('Write a message… (Shift+Enter for a new line)', 'Écrire un message…')}
             className="input max-h-40 min-h-[44px] flex-1 resize-none !py-2.5"
           />
           <button className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold text-[#0F2438] disabled:opacity-40" disabled={busy || !text.trim()} aria-label={L('Send', 'Envoyer')}><Send size={17} /></button>
         </form>
-      ) : <p className="border-t border-line p-3 text-center text-[13px] text-ink-muted">{L('This account is no longer active.', 'Ce compte n’est plus actif.')}</p>)}
+      ) : <p className="border-t border-line p-3 text-center text-[13px] text-ink-muted">{L('You can no longer message this person.', 'Vous ne pouvez plus écrire à cette personne.')}</p>)}
     </div>
   )
 }
