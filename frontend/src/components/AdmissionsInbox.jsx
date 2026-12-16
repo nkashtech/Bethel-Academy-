@@ -30,6 +30,20 @@ const FORMS = {
   'registration-v1': 'Sent with the November 2026 registration form and brought into this record. The fee policy and emergency medical consent were not on that form.',
 }
 
+// A phone number you can tap to call, with a WhatsApp link beside it.
+const digits = (n) => String(n || '').replace(/[^\d+]/g, '')
+const waNumber = (n) => { const d = digits(n).replace(/^\+/, ''); return d.startsWith('0') ? `27${d.slice(1)}` : d }
+export function PhoneLinks({ number }) {
+  if (!number) return null
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-2">
+      <a className="text-royal-text underline" href={`tel:${digits(number)}`}>{number}</a>
+      <a className="text-[12px] font-semibold text-[#15803D] underline" href={`https://wa.me/${waNumber(number)}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${number}`}>WhatsApp</a>
+    </span>
+  )
+}
+const Mail = ({ to }) => (to ? <a className="text-royal-text underline" href={`mailto:${to}`}>{to}</a> : null)
+
 function DetailRow({ label, value }) {
   if (!value) return null
   return (
@@ -79,9 +93,10 @@ function Enrolment({ app, client, L, onEnrolled }) {
         <p className="flex items-center gap-2 font-semibold"><GraduationCap size={17} className="text-[#166534]" />{L(`Enrolled${app.enrolledAt ? ` on ${new Date(app.enrolledAt).toLocaleDateString('en-ZA', { dateStyle: 'medium' })}` : ''}`, 'Inscrit')}</p>
         {client.enrol ? (
           <p className="mt-1">
-            <Link to={people(app.learnerUserId)} className="font-semibold text-royal-text underline">{L('Learner account', 'Compte élève')}</Link>
+            {/* Right after enrolling, the ids come from the answer: the app passed in is the one from before. */}
+            <Link to={people(result?.learner?.id ?? app.learnerUserId)} className="font-semibold text-royal-text underline">{L('Learner account', 'Compte élève')}</Link>
             {' · '}
-            <Link to={people(app.parentUserId)} className="font-semibold text-royal-text underline">{L('Parent account', 'Compte parent')}</Link>
+            <Link to={people(result?.parent?.id ?? app.parentUserId)} className="font-semibold text-royal-text underline">{L('Parent account', 'Compte parent')}</Link>
           </p>
         ) : <p className="mt-1 text-ink-soft">{L('The learner and parent accounts are under People in the admin portal.', 'Comptes sous Personnes.')}</p>}
         {result && (
@@ -162,6 +177,8 @@ function ApplicationDrawer({ app, client, onClose, L, onEnrolled }) {
   const ask = (value, { basicOnly = true } = {}) => (basic || (!basicOnly && earlier) ? EARLIER : value)
   const rel = (r, other) => (r === 'Other' && other ? `Other (${other})` : r)
   const health = (has, details) => ask(has ? `YES — ${details}` : 'No')
+  // The first short form asked only a few questions: every other row says so instead of disappearing.
+  const Row = ({ label, value }) => <DetailRow label={label} value={value || (basic ? EARLIER : value)} />
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`Application ${app.referenceCode || app.id}`} onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
@@ -184,48 +201,51 @@ function ApplicationDrawer({ app, client, onClose, L, onEnrolled }) {
             <p className="flex items-start gap-2 rounded-2xl bg-gold-cream px-4 py-3 text-[13px] text-royal-ink"><Info size={16} className="mt-0.5 shrink-0 text-gold-deep" />{FORMS[app.formVersion]}</p>
           )}
           <Section title="1. Student & Enrollment">
-            <DetailRow label="Target Grade & Phase" value={`${app.targetGrade || '—'} · ${phase(app.pathway)}`} />
-            <DetailRow label="Intended Start Date" value={app.startDate} />
-            <DetailRow label="Full Legal Name" value={app.preferredName ? `${app.studentName} (Preferred: ${app.preferredName})` : app.studentName} />
-            <DetailRow label="Date of Birth / Gender" value={`${ymd(app.studentDob)} · ${app.gender || (basic ? 'not asked' : '—')}`} />
-            <DetailRow label="Nationality / ID No." value={ask(`${app.nationality || '—'} · ${app.studentIdNumber || '—'}`)} />
-            <DetailRow label="Home Language(s)" value={app.homeLanguages} />
-            <DetailRow label="Current Curriculum" value={app.currentCurriculum} />
-            <DetailRow label="Residential Address" value={[app.address, app.citySuburbPostal].filter(Boolean).join(', ')} />
+            <Row label="Target Grade & Phase" value={`${app.targetGrade || '—'} · ${phase(app.pathway)}`} />
+            <Row label="Intended Start Date" value={app.startDate} />
+            <Row label="Full Legal Name" value={app.preferredName ? `${app.studentName} (Preferred: ${app.preferredName})` : app.studentName} />
+            <Row label="Date of Birth" value={ymd(app.studentDob)} />
+            <Row label="Gender" value={app.gender} />
+            <Row label="Nationality / ID No." value={ask(`${app.nationality || '—'} · ${app.studentIdNumber || '—'}`)} />
+            <Row label="Home Language(s)" value={app.homeLanguages} />
+            <Row label="Current Curriculum" value={app.currentCurriculum} />
+            <Row label="Residential Address" value={[app.address, app.citySuburbPostal].filter(Boolean).join(', ')} />
           </Section>
 
           <Section title="2. Previous Schooling">
-            <DetailRow label="Previous School" value={app.previousSchoolName || app.previousSchooling} />
-            <DetailRow label="City / Country" value={app.previousSchoolLocation} />
-            <DetailRow label="Last Grade Completed" value={app.lastGradeCompleted} />
-            <DetailRow label="Reason for Leaving" value={app.reasonForLeaving} />
+            <Row label="Previous School" value={app.previousSchoolName || app.previousSchooling} />
+            <Row label="City / Country" value={app.previousSchoolLocation} />
+            <Row label="Last Grade Completed" value={app.lastGradeCompleted} />
+            <Row label="Reason for Leaving" value={app.reasonForLeaving} />
           </Section>
 
           <Section title="3 & 4. Guardians & Emergency Contact">
-            <DetailRow label="Guardian 1 (Primary)" value={basic ? app.parentName : `${app.parentName} (${rel(app.guardian1Relationship, app.guardian1RelationshipOther) || 'Parent'})`} />
-            <DetailRow label="G1 ID / Occupation" value={ask([app.guardian1IdNumber, app.guardian1Occupation].filter(Boolean).join(' · '))} />
-            <DetailRow label="G1 Contact" value={`${app.email} · ${app.phone}${app.guardian1WorkPhone ? ` · Work: ${app.guardian1WorkPhone}` : ''}`} />
-            <DetailRow label="G1 Address" value={app.guardian1Address} />
+            <Row label="Guardian 1 (Primary)" value={basic ? app.parentName : `${app.parentName} (${rel(app.guardian1Relationship, app.guardian1RelationshipOther) || 'Parent'})`} />
+            <Row label="G1 ID / Occupation" value={ask([app.guardian1IdNumber, app.guardian1Occupation].filter(Boolean).join(' · '))} />
+            <Row label="G1 Email" value={<Mail to={app.email} />} />
+            <Row label="G1 Mobile / WhatsApp" value={<PhoneLinks number={app.phone} />} />
+            <Row label="G1 Work Phone" value={app.guardian1WorkPhone && <PhoneLinks number={app.guardian1WorkPhone} />} />
+            <Row label="G1 Address" value={app.guardian1Address} />
             {app.hasGuardian2 && (
               <>
-                <DetailRow label="Guardian 2" value={`${app.guardian2Name} (${rel(app.guardian2Relationship, app.guardian2RelationshipOther) || 'Parent'})`} />
-                <DetailRow label="G2 ID / Occupation" value={[app.guardian2IdNumber, app.guardian2Occupation].filter(Boolean).join(' · ')} />
-                <DetailRow label="G2 Contact" value={[app.guardian2Email, app.guardian2Phone, app.guardian2WorkPhone && `Work: ${app.guardian2WorkPhone}`].filter(Boolean).join(' · ')} />
-                <DetailRow label="G2 Address" value={app.guardian2Address} />
+                <Row label="Guardian 2" value={`${app.guardian2Name} (${rel(app.guardian2Relationship, app.guardian2RelationshipOther) || 'Parent'})`} />
+                <Row label="G2 ID / Occupation" value={[app.guardian2IdNumber, app.guardian2Occupation].filter(Boolean).join(' · ')} />
+                <Row label="G2 Email" value={app.guardian2Email && <Mail to={app.guardian2Email} />} />
+                <Row label="G2 Mobile / WhatsApp" value={app.guardian2Phone && <PhoneLinks number={app.guardian2Phone} />} />
+                <Row label="G2 Work Phone" value={app.guardian2WorkPhone && <PhoneLinks number={app.guardian2WorkPhone} />} />
+                <Row label="G2 Address" value={app.guardian2Address} />
               </>
             )}
-            <DetailRow
-              label="Emergency Contact"
-              value={ask(app.emergencyName ? `${app.emergencyName} (${app.emergencyRelationship}) · ${app.emergencyPhone}${app.emergencyAltPhone ? ` / ${app.emergencyAltPhone}` : ''}` : '—')}
-            />
+            <Row label="Emergency Contact" value={ask(app.emergencyName ? `${app.emergencyName} (${app.emergencyRelationship})` : '—')} />
+            {!basic && app.emergencyPhone && <Row label="Emergency Phone" value={<><PhoneLinks number={app.emergencyPhone} />{app.emergencyAltPhone && <> · <PhoneLinks number={app.emergencyAltPhone} /></>}</>} />}
           </Section>
 
           <Section title="5. Medical & Health Information">
-            <DetailRow label="Allergies" value={health(app.hasAllergies, app.allergiesDetails)} />
-            <DetailRow label="Chronic Conditions" value={health(app.hasChronicConditions, app.chronicConditionsDetails)} />
-            <DetailRow label="Support Needs" value={health(app.hasSupportNeeds, app.supportNeedsDetails)} />
-            <DetailRow label="Family Doctor / Clinic" value={ask(app.doctorNamePhone || '—')} />
-            <DetailRow label="Medical Aid / Policy" value={ask(app.medicalAidDetails || '—')} />
+            <Row label="Allergies" value={health(app.hasAllergies, app.allergiesDetails)} />
+            <Row label="Chronic Conditions" value={health(app.hasChronicConditions, app.chronicConditionsDetails)} />
+            <Row label="Support Needs" value={health(app.hasSupportNeeds, app.supportNeedsDetails)} />
+            <Row label="Family Doctor / Clinic" value={ask(app.doctorNamePhone || '—')} />
+            <Row label="Medical Aid / Policy" value={ask(app.medicalAidDetails || '—')} />
           </Section>
 
           <section>
@@ -297,7 +317,7 @@ const columns = (open) => ({
         <br />
         <a className="text-royal-text underline" href={`mailto:${r.email}`}>{r.email}</a>
         <br />
-        <span className="text-xs">{r.phone}</span>
+        <span className="text-xs"><PhoneLinks number={r.phone} /></span>
       </>
     )],
     ['Documents', (r) => (
@@ -314,14 +334,14 @@ const columns = (open) => ({
   enquiries: [
     ['Received', (r) => when(r.createdAt)],
     ['Parent', (r) => <b>{r.parentName}</b>],
-    ['Contact', (r) => <><a className="text-royal-text underline" href={`mailto:${r.email}`}>{r.email}</a><br />{r.phone}</>],
+    ['Contact', (r) => <><a className="text-royal-text underline" href={`mailto:${r.email}`}>{r.email}</a><br /><PhoneLinks number={r.phone} /></>],
     ['Target grade', (r) => r.grade],
     ['Curriculum', (r) => r.curriculum],
   ],
   consultations: [
     ['Received', (r) => when(r.createdAt)],
     ['Name', (r) => <b>{r.name}</b>],
-    ['Contact', (r) => <><a className="text-royal-text underline" href={`mailto:${r.email}`}>{r.email}</a><br />{r.phone}</>],
+    ['Contact', (r) => <><a className="text-royal-text underline" href={`mailto:${r.email}`}>{r.email}</a><br /><PhoneLinks number={r.phone} /></>],
     ['Preferred', (r) => <>{ymd(r.preferredDate)}<br />{r.preferredTime}</>],
     ['Topic', (r) => r.topic || '—'],
   ],
@@ -330,12 +350,13 @@ const columns = (open) => ({
 // Words a search can match, per kind of submission.
 const haystack = (r) => [r.referenceCode, r.studentName, r.parentName, r.name, r.email, r.phone, r.targetGrade, r.grade].filter(Boolean).join(' ').toLowerCase()
 
-export default function AdmissionsInbox({ client, L = english, onUnauthorized, onChange, initialQuery = '' }) {
+// initialStatus: a stage, or 'waiting' (new and contacted, not enrolled yet). openId: an application to open.
+export default function AdmissionsInbox({ client, L = english, onUnauthorized, onChange, initialQuery = '', initialStatus = '', openId = null }) {
   const [tab, setTab] = useState('applications')
   const [rows, setRows] = useState(null)
   const [selected, setSelected] = useState(null)
   const [q, setQ] = useState(initialQuery)
-  const [status, setStatusFilter] = useState('')
+  const [status, setStatusFilter] = useState(initialStatus)
 
   const load = async () => {
     setRows(null)
@@ -348,6 +369,8 @@ export default function AdmissionsInbox({ client, L = english, onUnauthorized, o
     }
   }
   useEffect(() => { load() }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Opened from the dashboard's "Latest" list.
+  useEffect(() => { if (openId && rows && tab === 'applications') { const r = rows.find((x) => x.id === openId); if (r) setSelected(r) } }, [openId, rows]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const setStatus = async (id, next) => {
     try {
@@ -360,7 +383,8 @@ export default function AdmissionsInbox({ client, L = english, onUnauthorized, o
   const cols = columns(setSelected)[tab]
   const shown = useMemo(() => {
     const words = q.trim().toLowerCase()
-    return (rows || []).filter((r) => (!status || r.status === status) && (!words || haystack(r).includes(words)))
+    const stage = (r) => (status === 'waiting' ? (r.status === 'NEW' || r.status === 'CONTACTED') && !r.enrolledAt : r.status === status)
+    return (rows || []).filter((r) => (!status || stage(r)) && (!words || haystack(r).includes(words)))
   }, [rows, q, status])
 
   return (
@@ -380,6 +404,7 @@ export default function AdmissionsInbox({ client, L = english, onUnauthorized, o
           <span className="sr-only">{L('Status', 'Statut')}</span>
           <select className="input !w-auto !py-2 text-[13px]" value={status} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="">{L('Every status', 'Tous les statuts')}</option>
+            {tab === 'applications' && <option value="waiting">{L('Waiting to enrol', 'À inscrire')}</option>}
             {STATUSES.map((s) => <option key={s}>{s}</option>)}
           </select>
         </label>
@@ -411,7 +436,7 @@ export default function AdmissionsInbox({ client, L = english, onUnauthorized, o
       {selected && (
         <ApplicationDrawer
           app={selected} client={client} L={L} onClose={() => setSelected(null)}
-          onEnrolled={(updated) => { setRows((rs) => rs.map((r) => (r.id === updated.id ? updated : r))); onChange?.() }}
+          onEnrolled={(updated) => { setRows((rs) => rs.map((r) => (r.id === updated.id ? { ...r, ...updated } : r))); setSelected((cur) => (cur ? { ...cur, ...updated } : cur)); onChange?.() }}
         />
       )}
     </>

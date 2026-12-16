@@ -5,11 +5,12 @@
 /* Light theme: the brand as the Website Structure document describes it. */
 :root {
   --canvas: 249 249 251; --surface: 255 255 255; --line: 228 232 238;
-  --ink: 24 34 45; --ink-soft: 74 86 100; --ink-muted: 122 133 146;
+  --ink: 24 34 45; --ink-soft: 74 86 100; --ink-muted: 98 110 124;
   --royal: 43 91 132; --royal-deep: 30 67 99; --royal-ink: 20 48 74; --royal-night: 15 36 56;
   --royal-soft: 231 238 245; --royal-mist: 241 245 249; --royal-text: 43 91 132;
-  --gold: 212 168 83; --gold-bright: 226 188 110; --gold-deep: 184 138 51; --gold-soft: 247 237 214; --gold-cream: 251 246 234;
+  --gold: 212 168 83; --gold-bright: 226 188 110; --gold-deep: 140 100 28; --gold-soft: 247 237 214; --gold-cream: 251 246 234;
   --shadow: 20 48 74;
+  /* ink-muted and gold-deep are dark enough for small text on white, cream and the soft blues (4.5:1 or more). */
   color-scheme: light;
 }
 
@@ -144,6 +145,10 @@ h1, h2, h3, .font-serif { font-family: 'Cormorant Garamond', Georgia, serif; let
 @media (max-width: 767px) {
   .input, select.input, textarea.input { font-size: 16px; min-height: 48px; }
   .btn { min-height: 46px; }
+}
+/* Narrow phones (360 px): long button labels wrap instead of being cut off. */
+@media (max-width: 420px) {
+  .btn { white-space: normal; text-align: center; line-height: 1.25; }
 }
 
 @media (prefers-reduced-motion: reduce) {

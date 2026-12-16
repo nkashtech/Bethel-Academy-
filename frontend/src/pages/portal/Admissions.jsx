@@ -13,7 +13,7 @@ export default function Admissions() {
         <Bi en="Admissions" fr="Admissions" className="font-serif text-4xl font-semibold text-royal-ink" />
         <p className="max-w-xl text-[12.5px] text-ink-muted">{L('Everything families send from the website. Documents open through links that expire after five minutes.', 'Tout ce que les familles envoient depuis le site. Les documents s’ouvrent par des liens valables cinq minutes.')}</p>
       </div>
-      <AdmissionsInbox client={admissions} L={L} initialQuery={params.get('q') || ''} onChange={() => window.dispatchEvent(new Event('bhga:admissions'))} />
+      <AdmissionsInbox key={`${params.get('status') || ''}:${params.get('open') || ''}`} client={admissions} L={L} initialQuery={params.get('q') || ''} initialStatus={params.get('status') || ''} openId={Number(params.get('open')) || null} onChange={() => window.dispatchEvent(new Event('bhga:admissions'))} />
     </>
   )
 }

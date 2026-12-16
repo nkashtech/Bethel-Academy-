@@ -202,12 +202,13 @@ export function CheckList({ items, light, className = '' }) {
   )
 }
 
-export function Field({ label, required, hint, children, className = '' }) {
+// error: a message shown (and read out by screen readers) under the field, in place of the hint.
+export function Field({ label, required, hint, error, children, className = '' }) {
   return (
     <label className={`block ${className}`}>
       <span className="label">{label}{required && <span className="text-gold-deep"> *</span>}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-ink-muted">{hint}</span>}
+      {error ? <span role="alert" className="mt-1 block text-[13px] font-semibold text-[#B91C1C] dark:text-[#F87171]">{error}</span> : hint && <span className="mt-1 block text-xs text-ink-muted">{hint}</span>}
     </label>
   )
 }

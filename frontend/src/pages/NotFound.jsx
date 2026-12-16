@@ -1,7 +1,9 @@
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { Crest } from '../components/ui'
 
 export default function NotFound() {
+  useEffect(() => { document.title = 'Page not found | BHGA' }, [])
   return (
     <section className="wrap flex min-h-[60vh] flex-col items-center justify-center py-20 text-center">
       <Crest className="w-28 opacity-90" />

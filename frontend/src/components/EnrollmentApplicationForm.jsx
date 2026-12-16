@@ -19,6 +19,7 @@ import {
   UserPlus,
 } from 'lucide-react'
 import { submit, errorText } from '../services/api'
+import { CopyButton } from './Banking'
 import {
   academicYears,
   applicationCurricula,
@@ -225,28 +226,6 @@ function YesNoToggle({ label, value, onChange }) {
   )
 }
 
-function CopyButton({ value, label = 'Copy' }) {
-  const [copied, setCopied] = useState(false)
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1800)
-    } catch {
-      toast.error('Could not copy automatically.')
-    }
-  }
-  return (
-    <button
-      type="button"
-      onClick={copy}
-      className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-royal-text transition hover:border-gold hover:text-royal-ink"
-    >
-      {copied ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
-      {copied ? 'Copied' : label}
-    </button>
-  )
-}
 
 function validateStep(step, v) {
   const e = {}
@@ -314,7 +293,7 @@ function validateStep(step, v) {
   if (step === 5) {
     for (const doc of applicationDocuments) {
       if (doc.required && !v.documents.some((d) => d.docType === doc.key)) {
-        e[`doc_${doc.key}`] = `Compulsory document missing — please upload: ${doc.label}`
+        e[`doc_${doc.key}`] = `Please upload the compulsory document: ${doc.label}.`
       }
     }
   }
@@ -337,6 +316,10 @@ export default function EnrollmentApplicationForm() {
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState(null)
   const formTopRef = useRef(null)
+  const sending = useRef(false)
+  // Read out by screen readers: the step they are on, and the first problem when a step will not go on.
+  const [announce, setAnnounce] = useState('')
+  useEffect(() => { setAnnounce(`Step ${step} of ${STEPS.length}: ${STEPS[step - 1].title}`) }, [step])
 
   const pathwayId = gradeToPathway[v.targetGrade] || ''
   const selectedPathway = pathways.find((p) => p.id === pathwayId)
@@ -370,6 +353,7 @@ export default function EnrollmentApplicationForm() {
     if (Object.keys(stepErrors).length) {
       setErrors(stepErrors)
       toast.error(Object.values(stepErrors)[0])
+      setAnnounce(Object.values(stepErrors)[0])
       return
     }
     setErrors({})
@@ -467,6 +451,8 @@ export default function EnrollmentApplicationForm() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    // A second click while the first is sending does nothing.
+    if (sending.current) return
     // Validate every step before submitting
     for (let s = 1; s <= STEPS.length; s++) {
       const stepErrors = validateStep(s, v)
@@ -474,6 +460,7 @@ export default function EnrollmentApplicationForm() {
         setStep(s)
         setErrors(stepErrors)
         toast.error(Object.values(stepErrors)[0])
+        setTimeout(() => setAnnounce(Object.values(stepErrors)[0]), 50)
         scrollToTop()
         return
       }
@@ -484,6 +471,7 @@ export default function EnrollmentApplicationForm() {
       return
     }
 
+    sending.current = true
     setBusy(true)
     try {
       const payload = { ...v, pathway: pathwayId }
@@ -503,7 +491,9 @@ export default function EnrollmentApplicationForm() {
       scrollToTop()
     } catch (err) {
       toast.error(errorText(err))
+      setAnnounce(errorText(err))
     } finally {
+      sending.current = false
       setBusy(false)
     }
   }
@@ -648,6 +638,7 @@ export default function EnrollmentApplicationForm() {
         </nav>
       </div>
 
+      <p className="sr-only" aria-live="assertive" aria-atomic="true">{announce}</p>
       <form onSubmit={handleSubmit} noValidate className="relative space-y-8">
         <Honeypot value={v.website} onChange={setField('website')} />
 
@@ -797,7 +788,7 @@ export default function EnrollmentApplicationForm() {
                   <YesNoToggle label="Allergies (food, medication, environmental)" value={v.hasAllergies} onChange={(val) => { setField('hasAllergies')(val); if (!val) setField('allergiesDetails')('') }} />
                   {v.hasAllergies && (
                     <div className="mt-3">
-                      <textarea className={`input min-h-[80px] ${errors.allergiesDetails ? 'border-red-500' : ''}`} maxLength={1000} placeholder="Please specify allergies and any required precautions..." value={v.allergiesDetails} onChange={setField('allergiesDetails')} />
+                      <textarea aria-label="Allergy details" aria-invalid={Boolean(errors.allergiesDetails)} className={`input min-h-[80px] ${errors.allergiesDetails ? 'border-red-500' : ''}`} maxLength={1000} placeholder="Please specify allergies and any required precautions..." value={v.allergiesDetails} onChange={setField('allergiesDetails')} />
                       <ErrorMsg text={errors.allergiesDetails} />
                     </div>
                   )}
@@ -807,7 +798,7 @@ export default function EnrollmentApplicationForm() {
                   <YesNoToggle label="Chronic medical conditions / daily medication" value={v.hasChronicConditions} onChange={(val) => { setField('hasChronicConditions')(val); if (!val) setField('chronicConditionsDetails')('') }} />
                   {v.hasChronicConditions && (
                     <div className="mt-3">
-                      <textarea className={`input min-h-[80px] ${errors.chronicConditionsDetails ? 'border-red-500' : ''}`} maxLength={1000} placeholder="Please specify condition(s) and medication..." value={v.chronicConditionsDetails} onChange={setField('chronicConditionsDetails')} />
+                      <textarea aria-label="Chronic condition and medication details" aria-invalid={Boolean(errors.chronicConditionsDetails)} className={`input min-h-[80px] ${errors.chronicConditionsDetails ? 'border-red-500' : ''}`} maxLength={1000} placeholder="Please specify condition(s) and medication..." value={v.chronicConditionsDetails} onChange={setField('chronicConditionsDetails')} />
                       <ErrorMsg text={errors.chronicConditionsDetails} />
                     </div>
                   )}
@@ -817,7 +808,7 @@ export default function EnrollmentApplicationForm() {
                   <YesNoToggle label="Learning, behavioral, or physical support needs" value={v.hasSupportNeeds} onChange={(val) => { setField('hasSupportNeeds')(val); if (!val) setField('supportNeedsDetails')('') }} />
                   {v.hasSupportNeeds && (
                     <div className="mt-3">
-                      <textarea className={`input min-h-[80px] ${errors.supportNeedsDetails ? 'border-red-500' : ''}`} maxLength={1000} placeholder="Please provide details so we can support your child effectively..." value={v.supportNeedsDetails} onChange={setField('supportNeedsDetails')} />
+                      <textarea aria-label="Support needs details" aria-invalid={Boolean(errors.supportNeedsDetails)} className={`input min-h-[80px] ${errors.supportNeedsDetails ? 'border-red-500' : ''}`} maxLength={1000} placeholder="Please provide details so we can support your child effectively..." value={v.supportNeedsDetails} onChange={setField('supportNeedsDetails')} />
                       <ErrorMsg text={errors.supportNeedsDetails} />
                     </div>
                   )}
@@ -1155,7 +1146,7 @@ export default function EnrollmentApplicationForm() {
 
                       {canAddMore && (
                         <label
-                          className={`btn-outline btn-sm shrink-0 cursor-pointer ${progress ? 'pointer-events-none opacity-60' : ''}`}
+                          className={`btn-outline btn-sm shrink-0 cursor-pointer focus-within:ring-2 focus-within:ring-gold focus-within:ring-offset-2 focus-within:ring-offset-surface ${progress ? 'pointer-events-none opacity-60' : ''}`}
                         >
                           {progress ? (
                             <>
@@ -1169,6 +1160,7 @@ export default function EnrollmentApplicationForm() {
                           )}
                           <input
                             type="file"
+                            aria-label={`${isDone ? 'Add another file for' : 'Upload'} ${doc.label}${doc.required ? ' (compulsory)' : ''}`}
                             className="sr-only"
                             accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
                             multiple={doc.maxFiles > 1}

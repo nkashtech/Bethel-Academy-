@@ -112,11 +112,12 @@ router.get('/overview', h(async (req, res) => {
     consultationsNew,
   };
 
-  // Classes this week
+  // Classes this week, as the timetable shows them (it adds Sunday when a class is on Sunday). Cancelled ones are
+  // shown there labelled Cancelled, and counted here on their own rather than in the total.
   const states7 = weekClasses.map((c) => live.stateOf(c));
   const classes = {
     week: {
-      total: weekClasses.length,
+      total: states7.filter((s) => s !== 'cancelled').length,
       held: states7.filter((s) => s === 'ended').length,
       live: states7.filter((s) => s === 'live').length,
       upcoming: states7.filter((s) => s === 'scheduled' || s === 'waiting').length,

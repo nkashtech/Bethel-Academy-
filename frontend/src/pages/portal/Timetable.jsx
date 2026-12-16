@@ -26,6 +26,7 @@ const CHIP = {
   scheduled: 'bg-royal-soft text-royal-text',
   ended: 'bg-line text-ink-soft',
   missed: 'bg-line text-ink-muted',
+  cancelled: 'bg-line text-ink-muted line-through',
 }
 
 // The live classes by week (Monday to Saturday) or by month, with each class's code and a Join button.
@@ -57,7 +58,8 @@ export default function Timetable() {
   }, [from, to, phase, staff])
 
   const subjects = useMemo(() => [...new Set((classes || []).map((c) => c.subject))].sort(), [classes])
-  const shown = (classes || []).filter((c) => c.state !== 'cancelled' && (!subject || c.subject === subject))
+  // Cancelled classes stay on the timetable, labelled Cancelled, so nobody turns up wondering where they went.
+  const shown = (classes || []).filter((c) => !subject || c.subject === subject)
   const onDay = (d) => shown.filter((c) => sastYmd(c.startsAt) === d)
   const step = (n) => { setDay(''); setAnchor(view === 'month' ? addMonths(firstOfMonth(anchor), n) : addDays(monday, 7 * n)) }
   const weekDays = Array.from({ length: 6 }, (_, i) => addDays(monday, i)).concat(onDay(addDays(monday, 6)).length ? [addDays(monday, 6)] : [])
@@ -115,8 +117,8 @@ export default function Timetable() {
 function ClassCard({ c, user }) {
   const { L, lang } = useLang()
   return (
-    <li className="rounded-2xl bg-canvas p-3">
-      <div className="flex items-center justify-between gap-2"><span className="font-mono text-[13px] font-semibold text-royal-text">{sastTime(c.startsAt, lang)}–{sastTime(c.endsAt, lang)}</span><StateBadge state={c.state} /></div>
+    <li className={`rounded-2xl bg-canvas p-3 ${c.state === 'cancelled' ? 'opacity-70' : ''}`}>
+      <div className="flex items-center justify-between gap-2"><span className={`font-mono text-[13px] font-semibold text-royal-text ${c.state === 'cancelled' ? 'line-through' : ''}`}>{sastTime(c.startsAt, lang)}–{sastTime(c.endsAt, lang)}</span><StateBadge state={c.state} /></div>
       <p className="mt-1 text-[12px] font-semibold uppercase tracking-wider text-gold-deep">{c.subject}{c.syllabusCode ? ` ${c.syllabusCode}` : ''}</p>
       <p className="text-[14px] font-semibold text-royal-ink">{c.title}</p>
       <p className="text-[12px] text-ink-muted">{c.teacher?.name}{user.role !== 'LEARNER' ? ` · ${phaseLabel(c.phase)}` : ''}</p>
@@ -127,7 +129,7 @@ function ClassCard({ c, user }) {
 
 function Actions({ c, user }) {
   const { L } = useLang()
-  if (user.role === 'PARENT') return null
+  if (user.role === 'PARENT') return c.state === 'ended' ? <div className="mt-2"><Link to={`/portal/transcript/${c.id}`} className="btn-outline btn-sm">{L('Transcript', 'Transcription')}</Link></div> : null
   const host = c.teacherId === user.id
   const over = ['ended', 'missed', 'cancelled'].includes(c.state)
   const join = <JoinButton c={c} host={host} observe={user.role === 'ADMIN' && !host} />
@@ -137,6 +139,7 @@ function Actions({ c, user }) {
       {join}
       {c.state === 'ended' && user.role === 'LEARNER' && <Link to={`/portal/recordings?class=${c.id}`} className="btn-outline btn-sm">{L('Recording', 'Enregistrement')}</Link>}
       {c.state === 'ended' && (host || user.role === 'ADMIN') && <Link to={`/portal/attendance/${c.id}`} className="btn-outline btn-sm">{L('Register', 'Registre')}</Link>}
+      {c.state === 'ended' && <Link to={`/portal/transcript/${c.id}`} className="btn-outline btn-sm">{L('Transcript', 'Transcription')}</Link>}
     </div>
   )
 }

@@ -19,6 +19,9 @@ function Brand({ light, compact }) {
   )
 }
 
+// Edubridge and Live Classes sit in the main menu with the other pages.
+const MAIN = [...nav, { to: '/edubridge', label: 'Edubridge' }, { to: '/live', label: 'Live Classes' }]
+
 const THEMES = [
   { id: 'light', label: 'Light', icon: Sun },
   { id: 'dark', label: 'Dark', icon: Moon },
@@ -57,9 +60,10 @@ export default function Layout() {
   const [theme, setTheme] = useTheme()
   const bar = useRef(null)
   const topBtn = useRef(null)
-  const { pathname } = useLocation()
+  const { pathname, hash, key } = useLocation()
 
-  useEffect(() => setOpen(false), [pathname])
+  // Close the phone menu on any link, including one to a section of the page already open.
+  useEffect(() => setOpen(false), [pathname, hash, key])
   useEffect(() => {
     // Written straight to the DOM so scrolling never re-renders the page.
     const on = () => {
@@ -113,7 +117,7 @@ export default function Layout() {
             <a href={`mailto:${school.email}`} className="flex items-center gap-1.5 transition hover:text-white"><Mail size={14} />{school.email}</a>
             <a href={telHref(school.phones[0])} className="flex items-center gap-1.5 transition hover:text-white"><Phone size={14} />{school.phones[0]}</a>
             <span className="hidden items-center gap-1.5 lg:flex"><Clock size={14} />Mon – Fri, 08:00 – 16:00</span>
-            <Link to="/live" className="flex items-center gap-1.5 font-semibold text-gold-bright transition hover:text-white"><Radio size={14} />Live Classes</Link>
+            <NavLink to="/live" className={({ isActive }) => `flex items-center gap-1.5 font-semibold transition hover:text-white ${isActive ? 'text-white underline decoration-gold decoration-2 underline-offset-4' : 'text-gold-bright'}`}><Radio size={14} />Live Classes</NavLink>
             <Link to="/login" className="flex items-center gap-1.5 font-semibold text-white transition hover:text-gold-bright"><LogIn size={14} />Edubridge sign in</Link>
           </div>
         </div>
@@ -127,21 +131,21 @@ export default function Layout() {
             <ThemeSwitch theme={theme} setTheme={setTheme} className="hidden sm:flex" />
             <Link to="/admissions#consultation" className="btn-outline btn-sm hidden xl:inline-flex">Book a Free Consultation</Link>
             <Link to="/admissions#apply" className="btn-gold btn-sm hidden lg:inline-flex">Enroll Now</Link>
-            <button type="button" onClick={() => setOpen(true)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-royal-ink transition hover:border-gold lg:hidden" aria-label="Open menu">
+            <button type="button" onClick={() => setOpen(true)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-royal-ink transition hover:border-gold xl:hidden" aria-label="Open menu" aria-expanded={open}>
               <Menu size={20} />
             </button>
           </div>
         </div>
-        <nav aria-label="Main" className={`hidden overflow-hidden border-t border-line/60 bg-canvas transition-all duration-500 ease-premium lg:block ${scrolled ? 'h-11' : 'h-12'}`}>
-          <div className="wrap flex h-full items-center gap-8">
-            {nav.map((n) => <NavLink key={n.to} to={n.to} end={n.to === '/'} className={linkCls}>{n.label}</NavLink>)}
-            <Link to="/admissions#consultation" className="ml-auto text-[13px] font-semibold text-gold-deep transition hover:text-royal-ink xl:hidden">Free consultation →</Link>
+        <nav aria-label="Main" className={`hidden overflow-hidden border-t border-line/60 bg-canvas transition-all duration-500 ease-premium xl:block ${scrolled ? 'h-11' : 'h-12'}`}>
+          <div className="wrap flex h-full items-center gap-6 whitespace-nowrap 2xl:gap-8">
+            {MAIN.map((n) => <NavLink key={n.to} to={n.to} end={n.to === '/'} className={linkCls}>{n.label}</NavLink>)}
           </div>
         </nav>
       </header>
 
       {/* Mobile menu */}
-      <div className={`fixed inset-0 z-50 lg:hidden ${open ? '' : 'pointer-events-none'}`} aria-hidden={!open}>
+      {/* inert while closed, so keyboard users never tab into links they cannot see. */}
+      <div className={`fixed inset-0 z-50 xl:hidden ${open ? '' : 'pointer-events-none'}`} aria-hidden={!open} {...(open ? {} : { inert: '' })}>
         <div onClick={() => setOpen(false)} className={`absolute inset-0 bg-royal-night/70 backdrop-blur-sm transition-opacity duration-500 ${open ? 'opacity-100' : 'opacity-0'}`} />
         <div className={`absolute inset-y-0 right-0 flex w-[88%] max-w-sm flex-col bg-canvas shadow-pop transition-transform duration-500 ease-premium ${open ? 'translate-x-0' : 'translate-x-full'}`}>
           <div className="flex items-center justify-between border-b border-line p-4">
@@ -149,11 +153,12 @@ export default function Layout() {
             <button type="button" onClick={() => setOpen(false)} className="grid h-11 w-11 place-items-center rounded-full border border-line bg-surface text-royal-ink" aria-label="Close menu"><X size={20} /></button>
           </div>
           <nav className="flex-1 overflow-y-auto p-4" aria-label="Mobile" data-lenis-prevent>
-            {[...nav, { to: '/edubridge', label: 'Edubridge E-Learning' }, { to: '/live', label: 'Live Classes' }, { to: '/login', label: 'Edubridge sign in' }].map((n, i) => (
+            {[...MAIN, { to: '/login', label: 'Edubridge sign in' }].map((n, i) => (
               <NavLink
                 key={n.to}
                 to={n.to}
                 end={n.to === '/'}
+                onClick={() => setOpen(false)}
                 style={{ transitionDelay: open ? `${120 + i * 45}ms` : '0ms' }}
                 className={({ isActive }) => `flex items-center justify-between rounded-2xl px-4 py-3.5 font-serif text-xl font-semibold transition-all duration-500 ease-premium ${open ? 'translate-x-0 opacity-100' : 'translate-x-6 opacity-0'} ${isActive ? 'bg-royal text-white' : 'text-royal-ink hover:bg-royal-soft'}`}
               >
@@ -166,8 +171,8 @@ export default function Layout() {
               <span className="text-[13px] font-semibold text-ink-muted">Appearance</span>
               <ThemeSwitch theme={theme} setTheme={setTheme} />
             </div>
-            <Link to="/admissions#apply" className="btn-gold w-full">Enroll Now</Link>
-            <Link to="/admissions#consultation" className="btn-outline w-full">Book a Free Consultation</Link>
+            <Link to="/admissions#apply" onClick={() => setOpen(false)} className="btn-gold w-full">Enroll Now</Link>
+            <Link to="/admissions#consultation" onClick={() => setOpen(false)} className="btn-outline w-full">Book a Free Consultation</Link>
           </div>
         </div>
       </div>
@@ -205,7 +210,7 @@ export default function Layout() {
             <h3 className="font-sans text-[11.5px] font-semibold uppercase tracking-[0.22em] text-gold-bright">Learning Pathways</h3>
             <ul className="mt-5 space-y-2.5 text-[14px]">
               {pathways.map((p) => (
-                <li key={p.id}><Link to={`/academics#${p.id}`} className="inline-block transition duration-300 hover:translate-x-1 hover:text-white">{p.phase} <span className="text-white/40">· {p.short}</span></Link></li>
+                <li key={p.id}><Link to={`/academics#${p.id}`} className="inline-block transition duration-300 hover:translate-x-1 hover:text-white">{p.phase} <span className="text-white/60">· {p.short}</span></Link></li>
               ))}
             </ul>
           </div>
@@ -224,7 +229,7 @@ export default function Layout() {
         <div className="relative z-[2] border-t border-white/10">
           <div className="wrap py-8">
             <p className="text-[12.5px] leading-relaxed text-white/55"><strong className="font-semibold text-gold-bright">Legal Disclaimer:</strong> {disclaimer}</p>
-            <p className="mt-5 text-[12.5px] text-white/40">© {new Date().getFullYear()} Bethel House of God Academy (BHGA). All rights reserved.</p>
+            <p className="mt-5 text-[12.5px] text-white/60">© {new Date().getFullYear()} Bethel House of God Academy (BHGA). All rights reserved.</p>
           </div>
         </div>
       </footer>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { BookOpen, Palette, Sparkles, CalendarDays, ClipboardCheck, FileCheck2, FileStack, GraduationCap, Home, Inbox, KeyRound, LineChart, LogOut, Menu, MessageSquare, Moon, NotebookPen, PlaySquare, Settings, Sheet, Sun, Timer, Users, Video, X } from 'lucide-react'
+import { BookOpen, Palette, Sparkles, CalendarDays, CalendarRange, ClipboardCheck, FileCheck2, FileStack, GraduationCap, Home, Inbox, KeyRound, LineChart, LogOut, Menu, MessageSquare, Moon, NotebookPen, PlaySquare, Settings, Sheet, Sun, Timer, Users, Video, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Crest } from '../components/ui'
 import { useTheme } from '../components/theme'
@@ -33,7 +33,7 @@ function links(role, L) {
     return [home, timetable, { to: '/portal/classes', label: L('Lesson planner', 'Planificateur'), icon: Video }, homework,
       { to: '/portal/marking', label: L('Marking queue', 'À corriger'), icon: FileCheck2, badge: 'marking' }, gradebook, quizzes, { to: '/portal/lesson-studio', label: L('Lesson Studio', 'Studio de leçons'), icon: Palette }, resources, attendance, messages, settings]
   }
-  return [home, { to: '/portal/admissions', label: L('Admissions', 'Admissions'), icon: Inbox, badge: 'admissions' }, messages, { to: '/portal/classes', label: L('Master timetable', 'Emploi du temps général'), icon: CalendarDays }, attendance, gradebook, resources, { to: '/portal/people', label: L('People', 'Personnes'), icon: Users }, settings]
+  return [home, { to: '/portal/admissions', label: L('Admissions', 'Admissions'), icon: Inbox, badge: 'admissions' }, messages, { to: '/portal/timetable', label: L('Timetable', 'Emploi du temps'), icon: CalendarRange }, { to: '/portal/classes', label: L('Master timetable', 'Emploi du temps général'), icon: CalendarDays }, attendance, gradebook, resources, { to: '/portal/people', label: L('People', 'Personnes'), icon: Users }, settings]
 }
 
 export default function PortalLayout({ children }) {

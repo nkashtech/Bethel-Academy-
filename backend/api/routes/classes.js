@@ -44,13 +44,13 @@ async function fields(req, { partial = false } = {}) {
   if (has('syllabusCode')) data.syllabusCode = v.text(b, 'syllabusCode', 'Syllabus code', { max: 10, required: false });
   if (has('description')) data.description = v.text(b, 'description', 'Objectives', { max: 2000, required: false });
   if (has('phase')) {
-    data.phase = v.text(b, 'phase', 'Phase', { max: 30 });
+    data.phase = typeof b.phase === 'string' ? b.phase.trim() : '';
     if (!PATHWAYS[data.phase]) throw new v.HttpError(400, 'Choose the phase this class is for.');
   }
   if (has('startsAt')) {
     const d = new Date(b.startsAt);
     if (!b.startsAt || Number.isNaN(d.getTime())) throw new v.HttpError(400, 'Choose a date and time.');
-    if (d < new Date(Date.now() - DAY) || d > new Date(Date.now() + 400 * DAY)) throw new v.HttpError(400, 'Choose a date within the next year.');
+    if (d < new Date(Date.now() - DAY) || d > new Date(Date.now() + 366 * DAY)) throw new v.HttpError(400, 'Choose a date within the next year.');
     data.startsAt = d;
   }
   if (has('durationMin')) {
@@ -75,9 +75,11 @@ router.get('/classes', h(async (req, res) => {
   const where = { startsAt: { gte: from, lte: to } };
   const u = req.user;
   if (u.role === 'LEARNER') where.phase = u.phase || '-';
-  if (u.role === 'PARENT') where.phase = { in: [...new Set((await live.childrenOf(u)).map((k) => k.phase))] };
+  const kidPhases = u.role === 'PARENT' ? [...new Set((await live.childrenOf(u)).map((k) => k.phase).filter(Boolean))] : [];
+  if (u.role === 'PARENT') where.phase = { in: kidPhases };
   if (u.role === 'TEACHER' && req.query.all !== '1') where.teacherId = u.id;
-  if (req.query.phase && PATHWAYS[req.query.phase] && u.role !== 'LEARNER') where.phase = req.query.phase;
+  // Parents may narrow to one child's phase, never widen to another family's.
+  if (req.query.phase && PATHWAYS[req.query.phase] && u.role !== 'LEARNER' && (u.role !== 'PARENT' || kidPhases.includes(req.query.phase))) where.phase = req.query.phase;
   const classes = await prisma.liveClass.findMany({ where, include: withTeacher, orderBy: { startsAt: 'asc' }, take: 500 });
   res.json({ classes: classes.map((c) => live.classView(c, { withCode: u.role !== 'PARENT' })) });
 }));
@@ -142,8 +144,8 @@ router.put('/classes/:id/attendance', h(async (req, res) => {
     const status = ['PRESENT', 'LATE', 'ABSENT'].includes(m.status) ? m.status : null;
     await prisma.liveParticipant.upsert({
       where: { liveClassId_userId: { liveClassId: c.id, userId: row.userId } },
-      create: { liveClassId: c.id, userId: row.userId, displayName: row.name, status, markedById: req.user.id },
-      update: { status, markedById: req.user.id },
+      create: { liveClassId: c.id, userId: row.userId, displayName: row.name, status, markedById: status ? req.user.id : null },
+      update: { status, markedById: status ? req.user.id : null },
     });
   }
   res.json({ rows: await live.register(c) });
@@ -214,7 +216,8 @@ router.get('/dashboard', h(async (req, res) => {
   ]);
   const soon = await prisma.liveClass.findMany({ where: { ...mine, status: { in: ['SCHEDULED', 'LIVE'] }, startsAt: { gte: new Date(now.getTime() - 4 * 3600000) } }, include: withTeacher, orderBy: { startsAt: 'asc' }, take: 20 });
   const next = soon.find((c) => live.stateOf(c, now) !== 'missed');
-  const recent = await prisma.liveClass.findMany({ where: { ...mine, status: 'ENDED', startsAt: { gte: new Date(now.getTime() - 30 * DAY) } }, include: withTeacher });
+  // The admin dashboard works attendance out itself (/overview), so skip the per-class registers for admins.
+  const recent = u.role === 'ADMIN' ? [] : await prisma.liveClass.findMany({ where: { ...mine, status: 'ENDED', startsAt: { gte: new Date(now.getTime() - 30 * DAY) } }, include: withTeacher });
   let marks = 0;
   let attended = 0;
   for (const c of recent) {

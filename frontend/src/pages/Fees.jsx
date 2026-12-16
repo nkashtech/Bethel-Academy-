@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { AlertTriangle, ArrowRight, BadgeCheck, Receipt } from 'lucide-react'
 import { fees, pathways, photos, school } from '../content/site'
 import { CheckList, CtaBand, PageHero, Reveal, SectionHead } from '../components/ui'
+import { BankingCard } from '../components/Banking'
 
 export default function Fees() {
   return (
@@ -62,6 +63,12 @@ export default function Fees() {
                 ))}
               </tbody>
             </table>
+          </Reveal>
+
+          <Reveal id="banking" className="mt-10 scroll-mt-28">
+            <BankingCard>
+              <p className="mt-2 max-w-3xl text-ink-soft">Pay the {school.registrationFee} registration fee and monthly tuition by EFT into the school's account. Use the learner's full name and grade as the reference.</p>
+            </BankingCard>
           </Reveal>
         </div>
       </section>

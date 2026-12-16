@@ -134,7 +134,7 @@ function StaffHome({ user, d }) {
                 <ul className="mt-4 space-y-2">
                   {checks.map((t, i) => (
                     <li key={t}><button type="button" onClick={() => setDone((x) => (x.includes(i) ? x.filter((y) => y !== i) : [...x, i]))} className="flex items-center gap-2 text-left text-[14px]">
-                      {done.includes(i) ? <CheckCircle2 size={17} className="text-gold" /> : <Circle size={17} className="text-white/40" />}{t}
+                      {done.includes(i) ? <CheckCircle2 size={17} className="text-gold" /> : <Circle size={17} className="text-white/60" />}{t}
                     </button></li>
                   ))}
                 </ul>
@@ -200,10 +200,11 @@ function ParentHome({ user, d }) {
 export default function Home() {
   const { user } = useAuth()
   const d = useDashboard()
+  // The admin page starts its own (bigger) request straight away rather than waiting for this one first.
+  if (user.role === 'ADMIN') return <AdminHome d={d} />
   if (!d) return <p className="text-ink-muted">Loading…</p>
   if (user.role === 'LEARNER') return <LearnerHome user={user} d={d} />
   if (user.role === 'PARENT') return <ParentHome user={user} d={d} />
-  if (user.role === 'ADMIN') return <AdminHome d={d} />
   return <StaffHome user={user} d={d} />
 }
 

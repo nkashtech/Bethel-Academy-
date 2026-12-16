@@ -42,7 +42,7 @@ export function BoardView({ board, L }) {
     for (; d.n < board.ops.length; d.n++) drawOp(ctx, board.ops[d.n])
   }, [board.version]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="grid h-full w-full place-items-center p-2">
+    <div className="flex h-full w-full items-center justify-center p-2">
       <canvas ref={canvas} width={W} height={H} data-board-view={board.ops.length} className="aspect-video max-h-full max-w-full rounded-lg bg-white shadow-pop" aria-label={L('Whiteboard', 'Tableau blanc')} />
     </div>
   )
@@ -115,13 +115,13 @@ export const Whiteboard = forwardRef(function Whiteboard({ L, onOp }, ref) {
 
   return (
     <div className="flex h-full w-full flex-col">
-      <div className="flex flex-wrap items-center gap-2 border-b border-white/10 bg-black/30 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-white/10 bg-black/30 px-3 py-2 short:py-1">
         {INKS.map((c) => <button key={c} onClick={() => { setInk(c); setErase(false) }} aria-label={`Ink ${c}`} className={`h-7 w-7 rounded-full border-2 ${ink === c && !erase ? 'border-white' : 'border-transparent'}`} style={{ background: c }} />)}
         <label className="ml-2 flex items-center gap-2 text-[12px] text-white/70">{L('Size', 'Taille')}<input type="range" min={2} max={14} value={size} onChange={(e) => setSize(Number(e.target.value))} /></label>
         <button onClick={() => setErase(!erase)} className={`flex items-center gap-1 rounded-full px-3 py-1 text-[12px] font-semibold ${erase ? 'bg-white text-[#0F2438]' : 'bg-white/10 text-white'}`}><Eraser size={14} />{L('Eraser', 'Gomme')}</button>
         <button onClick={clear} className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-[12px] font-semibold text-white"><Trash2 size={14} />{L('Clear', 'Effacer')}</button>
       </div>
-      <div className="grid min-h-0 flex-1 place-items-center p-2">
+      <div className="flex min-h-0 flex-1 items-center justify-center p-2">
         <canvas ref={canvas} width={W} height={H} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} className="aspect-video max-h-full max-w-full touch-none rounded-lg bg-white shadow-pop" style={{ cursor: 'crosshair' }} aria-label={L('Whiteboard', 'Tableau blanc')} />
       </div>
     </div>

@@ -36,8 +36,48 @@ function BigWord({ text, on, outline }) {
   )
 }
 
+// Short screens (a laptop zoomed to 200%, a phone held sideways) cannot fit the pinned story: show the steps as a list.
+const SHORT = '(max-height: 620px)'
+function useShort() {
+  const [short, setShort] = useState(() => typeof window !== 'undefined' && window.matchMedia(SHORT).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(SHORT)
+    const on = () => setShort(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+  return short
+}
+
+function StepList() {
+  return (
+    <section aria-label="Your child's journey, in four steps" className="bg-gold-cream py-16 text-royal-ink">
+      <div className="wrap">
+        <ol className="grid gap-5 sm:grid-cols-2">
+          {CHAPTERS.map((ch, i) => (
+            <li key={ch.word} className="flex gap-4 rounded-3xl border border-gold/40 bg-surface p-5 shadow-soft">
+              <img src={photos[ch.photo]} alt="" className="h-24 w-20 shrink-0 rounded-t-full rounded-b-2xl object-cover" />
+              <div className="min-w-0">
+                <p className="text-[12px] font-semibold uppercase tracking-[0.2em] text-gold-deep">Step {i + 1}</p>
+                <h3 className="mt-1 font-serif text-2xl font-semibold leading-tight">{ch.title}</h3>
+                <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">{ch.text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <Link to="/admissions#apply" className="btn-gold mt-8">Begin the journey <ArrowRight size={15} /></Link>
+      </div>
+    </section>
+  )
+}
+
 // Pinned, full-screen scroll story: the giant word sits behind the photo and runs on over it as an outline.
 export default function Story() {
+  const short = useShort()
+  return short ? <StepList /> : <PinnedStory />
+}
+
+function PinnedStory() {
   const wrap = useRef(null)
   const stage = useRef(null)
   const [active, setActive] = useState(0)

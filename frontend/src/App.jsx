@@ -46,6 +46,7 @@ const Progress = page(() => import('./pages/portal/Progress'))
 const LearningStudio = page(() => import('./pages/portal/LearningStudio'))
 const LessonStudio = page(() => import('./pages/portal/LessonStudio'))
 const LiveRoom = page(() => import('./live/LiveRoom'))
+const Transcript = page(() => import('./pages/portal/Transcript'))
 const Login = page(() => import('./pages/portal/Auth').then((m) => ({ default: m.Login })))
 const Register = page(() => import('./pages/portal/Auth').then((m) => ({ default: m.Register })))
 const Forgot = page(() => import('./pages/portal/Auth').then((m) => ({ default: m.Forgot })))
@@ -63,6 +64,8 @@ const TITLES = {
   '/live': 'Live Classes',
   '/login': 'Sign in',
   '/register': 'Create an account',
+  '/forgot-password': 'Forgot your password',
+  '/reset-password': 'Choose a new password',
   '/join': 'Join a live class',
   '/portal': 'Edubridge',
 }
@@ -134,6 +137,7 @@ export default function App() {
           <Route path="lesson-studio" element={<RequireAuth roles={['TEACHER', 'ADMIN']}><Lazy><LessonStudio /></Lazy></RequireAuth>} />
           <Route path="lesson-studio/:id" element={<RequireAuth roles={['TEACHER', 'ADMIN']}><Lazy><LessonStudio /></Lazy></RequireAuth>} />
           <Route path="progress" element={<Lazy><Progress /></Lazy>} />
+          <Route path="transcript/:id" element={<Lazy><Transcript /></Lazy>} />
           <Route path="marking" element={<RequireAuth roles={['TEACHER', 'ADMIN']}><Lazy><Marking /></Lazy></RequireAuth>} />
           <Route path="gradebook" element={<RequireAuth roles={['TEACHER', 'ADMIN']}><Lazy><Gradebook /></Lazy></RequireAuth>} />
           <Route path="classes" element={<RequireAuth roles={['TEACHER', 'ADMIN']}><Lazy><Classes /></Lazy></RequireAuth>} />
@@ -148,5 +152,5 @@ export default function App() {
 }
 
 function Lazy({ children }) {
-  return <Suspense fallback={<div className="min-h-[60vh]" />}>{children}</Suspense>
+  return <Suspense fallback={<div className="grid min-h-[60vh] place-items-center" role="status" aria-label="Loading"><span className="h-10 w-10 animate-spin rounded-full border-4 border-gold/25 border-t-gold" /></div>}>{children}</Suspense>
 }
