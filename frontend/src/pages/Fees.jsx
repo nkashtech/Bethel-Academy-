@@ -1,13 +1,13 @@
 import { Link } from 'react-router-dom'
-import { AlertTriangle, ArrowRight, BadgeCheck, Receipt } from 'lucide-react'
-import { fees, pathways, photos, school } from '../content/site'
+import { AlertTriangle, ArrowRight, BadgeCheck, Receipt, Wallet } from 'lucide-react'
+import { fees, pathways, school } from '../content/site'
 import { CheckList, CtaBand, PageHero, Reveal, SectionHead } from '../components/ui'
 import { BankingCard } from '../components/Banking'
 
 export default function Fees() {
   return (
     <>
-      <PageHero eyebrow="Tuition & Fees" title={fees.title} subtitle={fees.subtitle} crumb="Tuition & Fees" photo={photos.girlsTablet} />
+      <PageHero eyebrow="Tuition & Fees" title={fees.title} subtitle={fees.subtitle} crumb="Tuition & Fees" icon={Wallet} />
 
       <section className="py-24">
         <div className="wrap">

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
-import { CalendarDays, CheckCircle2, PlayCircle } from 'lucide-react'
-import { edubridge, photos } from '../content/site'
+import { CalendarDays, CheckCircle2, MonitorPlay, PlayCircle } from 'lucide-react'
+import { edubridge } from '../content/site'
 import { CtaBand, Icon, PageHero, Reveal, SectionHead } from '../components/ui'
 
 // A drawn picture of the learner dashboard, so parents can see what they get before signing up.
@@ -15,7 +15,13 @@ function DashboardMock() {
         </div>
         <div className="grid gap-4 p-5 sm:grid-cols-[1.3fr_1fr]">
           <div className="relative overflow-hidden rounded-2xl bg-royal">
-            <img src={photos.girlLaptop} alt="" className="h-48 w-full object-cover opacity-80" />
+            {/* A drawn whiteboard stands in for a photo of the lesson. */}
+            <div className="relative h-48 w-full bg-gradient-to-br from-royal to-royal-night" aria-hidden="true">
+              <div className="absolute inset-0 opacity-20 [background-image:linear-gradient(rgba(255,255,255,.35)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.35)_1px,transparent_1px)] [background-size:22px_22px]" />
+              <p className="absolute left-5 top-12 font-serif text-[22px] italic text-white/85">y = x² + 8x + 5</p>
+              <p className="absolute left-5 top-[5.2rem] font-serif text-[18px] italic text-gold-bright/90">= (x + 4)² − 11</p>
+              <span className="absolute bottom-3 right-3 grid h-9 w-9 place-items-center rounded-full bg-gold text-[12px] font-bold text-royal-night">DM</span>
+            </div>
             <div className="absolute inset-0 grid place-items-center"><PlayCircle size={52} className="text-white drop-shadow-lg" /></div>
             <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-[#EF4444] px-2.5 py-1 text-[11px] font-bold text-white"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-surface" />LIVE · Mathematics</span>
           </div>
@@ -44,7 +50,7 @@ function DashboardMock() {
 export default function Edubridge() {
   return (
     <>
-      <PageHero eyebrow="Our learning platform" title={edubridge.title} subtitle={edubridge.subtitle} crumb="Edubridge E-Learning" photo={photos.girlLaptop}>
+      <PageHero eyebrow="Our learning platform" title={edubridge.title} subtitle={edubridge.subtitle} crumb="Edubridge E-Learning" icon={MonitorPlay}>
         <div className="mt-8 flex flex-wrap gap-3">
           <Link to="/login" className="btn-gold">Sign in to Edubridge</Link>
           <Link to="/live" className="btn-outline-light">See live classes</Link>

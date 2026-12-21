@@ -146,8 +146,9 @@ export function SectionHead({ eyebrow, title, children, center, light, className
   )
 }
 
-// Royal-blue banner at the top of every inner page.
-export function PageHero({ eyebrow, title, subtitle, crumb, children, photo }) {
+// Royal-blue banner at the top of every inner page. Beside the title: a gold capsule with the page's icon and the
+// crest (inner pages carry no photos; the home page keeps them).
+export function PageHero({ eyebrow, title, subtitle, crumb, children, icon: PageIcon }) {
   return (
     <section className="grain relative overflow-hidden bg-royal text-white dark:bg-royal-deep">
       <div className="stripes absolute inset-y-0 right-0 w-1/2 [--stripe:0.2] [mask-image:linear-gradient(to_left,black,transparent)]" />
@@ -168,10 +169,13 @@ export function PageHero({ eyebrow, title, subtitle, crumb, children, photo }) {
           {subtitle && <p className="mt-5 max-w-2xl animate-fade-up text-lg leading-relaxed text-white/80 [animation-delay:450ms]">{subtitle}</p>}
           {children && <div className="animate-fade-up [animation-delay:600ms]">{children}</div>}
         </div>
-        {photo && (
-          <div className="relative hidden h-80 animate-fade-up [animation-delay:300ms] lg:block">
-            <div className="absolute right-4 top-0 h-80 w-60 animate-drift overflow-hidden rounded-full border-4 border-gold/80 bg-gold shadow-pop">
-              <img src={photo} alt="" className="h-full w-full object-cover" />
+        {PageIcon && (
+          <div className="relative hidden h-80 animate-fade-up [animation-delay:300ms] lg:block" aria-hidden="true">
+            <div className="absolute right-4 top-0 grid h-80 w-60 animate-drift place-items-center overflow-hidden rounded-full border-4 border-gold/80 bg-gradient-to-b from-gold-bright via-gold to-gold-deep shadow-pop">
+              <div className="stripes absolute inset-0 [--stripe:0.18]" />
+              <div className="absolute h-44 w-44 rounded-full border border-royal-night/15" />
+              <div className="absolute h-32 w-32 rounded-full border border-dashed border-royal-night/25" />
+              <span className="relative grid h-24 w-24 place-items-center rounded-full bg-royal-night text-gold-bright shadow-pop"><PageIcon size={44} strokeWidth={1.6} /></span>
             </div>
             <div className="absolute right-56 top-16 grid h-56 w-40 animate-drift place-items-center overflow-hidden rounded-full border-4 border-gold/60 bg-paper shadow-pop [animation-delay:-3.5s]">
               <Crest className="w-28" />

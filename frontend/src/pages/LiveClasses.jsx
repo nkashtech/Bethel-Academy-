@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, GraduationCap, KeyRound, Presentation, ShieldCheck, Users } from 'lucide-react'
+import { ArrowRight, GraduationCap, KeyRound, Presentation, ShieldCheck, Users, Video } from 'lucide-react'
 import api from '../services/api'
-import { photos } from '../content/site'
 import { PageHero, Reveal, SectionHead } from '../components/ui'
 import { useLang } from '../portal/lang'
 import { sastDay, slot } from '../portal/time'
@@ -30,7 +29,7 @@ export default function LiveClasses() {
 
   return (
     <>
-      <PageHero eyebrow="Edubridge live" title="Interactive Live Classes, Rooted in Faith & Excellence" subtitle="Daily live lessons from Grade R to IGCSE, taught by BHGA educators. Raise a hand, answer a poll, follow the captions, or join on low data." crumb="Live Classes" photo={photos.girlLaptop}>
+      <PageHero eyebrow="Edubridge live" title="Interactive Live Classes, Rooted in Faith & Excellence" subtitle="Daily live lessons from Grade R to IGCSE, taught by BHGA educators. Raise a hand, answer a poll, follow the captions, or join on low data." crumb="Live Classes" icon={Video}>
         <div className="mt-8 flex flex-wrap gap-3">
           <Link to="/join" className="btn-gold"><KeyRound size={16} />Join with a class code</Link>
           <Link to="/login" className="btn-outline-light">Sign in to Edubridge</Link>
