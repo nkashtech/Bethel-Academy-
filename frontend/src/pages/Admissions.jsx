@@ -1,5 +1,5 @@
-import { Clock, Mail, MessageCircle, Phone, Video } from 'lucide-react'
-import { photos, school, telHref } from '../content/site'
+import { Clock, Mail, MessageCircle, Phone, UserPlus, Video } from 'lucide-react'
+import { school, telHref } from '../content/site'
 import { PageHero } from '../components/ui'
 import { BankingCard } from '../components/Banking'
 import { ConsultationForm } from '../components/Forms'
@@ -14,7 +14,7 @@ export default function Admissions() {
   ]
   return (
     <>
-      <PageHero eyebrow="Admissions & Contact" title="Join Bethel House of God Academy" subtitle="Online Student Registration, Enrollment & Consultation Enquiries" crumb="Admissions & Contact" photo={photos.boyUniform}>
+      <PageHero eyebrow="Admissions & Contact" title="Join Bethel House of God Academy" subtitle="Online Student Registration, Enrollment & Consultation Enquiries" crumb="Admissions & Contact" icon={UserPlus}>
         <div className="mt-8 flex flex-wrap gap-3">
           <a href="#apply" className="btn-gold">Start Online Application</a>
           <a href="#consultation" className="btn-outline-light">Book a Free Consultation</a>

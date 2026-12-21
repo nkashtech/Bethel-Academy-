@@ -1,11 +1,11 @@
-import { Eye, Flame, Target } from 'lucide-react'
-import { about, photos } from '../content/site'
-import { CtaBand, Icon, PageHero, Reveal, SectionHead } from '../components/ui'
+import { Church, Eye, Flame, Target } from 'lucide-react'
+import { about, school } from '../content/site'
+import { Crest, CtaBand, Icon, PageHero, Reveal, SectionHead } from '../components/ui'
 
 export default function About() {
   return (
     <>
-      <PageHero eyebrow="Who we are" title={about.title} subtitle={about.subtitle} crumb="About Us" photo={photos.boysBackpacks} />
+      <PageHero eyebrow="Who we are" title={about.title} subtitle={about.subtitle} crumb="About Us" icon={Church} />
 
       {/* Vision & Mission */}
       <section className="py-24">
@@ -69,8 +69,10 @@ export default function About() {
                 {d.scope && <p className="text-[13px] font-semibold text-gold-deep">{d.scope}</p>}
                 <p className="mt-2 text-ink-soft">{d.text}</p>
                 {i === 0 && (
-                  <div className="mt-6 hidden flex-1 overflow-hidden rounded-3xl bg-gold lg:block">
-                    <img src={photos.girlSmile} alt="" loading="lazy" className="h-full min-h-[180px] w-full object-cover" />
+                  <div className="relative mt-6 hidden min-h-[180px] flex-1 flex-col items-center justify-center overflow-hidden rounded-3xl bg-gradient-to-br from-gold-bright via-gold to-gold-deep p-5 text-center lg:flex" aria-hidden="true">
+                    <div className="stripes absolute inset-0 [--stripe:0.16]" />
+                    <div className="relative grid h-16 w-16 place-items-center rounded-full bg-paper shadow-soft"><Crest className="w-12" /></div>
+                    <p className="relative mt-3 font-serif text-[15px] italic leading-snug text-royal-night">{school.motto}</p>
                   </div>
                 )}
               </Reveal>

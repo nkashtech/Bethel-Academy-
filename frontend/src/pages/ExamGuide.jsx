@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, BadgeCheck, Info } from 'lucide-react'
-import { examGuide, photos } from '../content/site'
+import { ArrowRight, BadgeCheck, ClipboardCheck, Info } from 'lucide-react'
+import { examGuide } from '../content/site'
 import { CtaBand, Icon, PageHero, Reveal, SectionHead } from '../components/ui'
 
 export default function ExamGuide() {
   return (
     <>
-      <PageHero eyebrow="Private Candidate & Exam Guide" title={examGuide.title} subtitle={examGuide.subtitle} crumb="Private Candidate & Exam Guide" photo={photos.graduateKid} />
+      <PageHero eyebrow="Private Candidate & Exam Guide" title={examGuide.title} subtitle={examGuide.subtitle} crumb="Private Candidate & Exam Guide" icon={ClipboardCheck} />
 
       {/* Independent tuition platform */}
       <section className="py-24">
