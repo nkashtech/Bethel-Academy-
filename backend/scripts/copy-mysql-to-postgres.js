@@ -53,8 +53,20 @@ async function main() {
   if (!process.env.MYSQL_URL || !process.env.DIRECT_URL) throw new Error('Set MYSQL_URL (the old database) and DIRECT_URL (Postgres, port 5432).');
   const models = ordered(Prisma.dmmf.datamodel.models);
   const my = await mysql.createConnection(mysqlConfig(process.env.MYSQL_URL));
-  const pg = new Client({ connectionString: process.env.DIRECT_URL, ssl: /localhost|127\.0\.0\.1/.test(process.env.DIRECT_URL) ? false : { rejectUnauthorized: false } });
+  // Prisma's ?schema= names the school's own schema in a shared database: every table is read and written there only.
+  const target = new URL(process.env.DIRECT_URL);
+  const schema = target.searchParams.get('schema') || 'public';
+  target.search = '';
+  const shared = !/localhost|127\.0\.0\.1/.test(target.hostname);
+  if (shared && schema === 'public') throw new Error('DIRECT_URL must name the school\'s own schema (?schema=bethel_academy): public belongs to another app.');
+  const pg = new Client({ connectionString: target.toString(), ssl: shared ? { rejectUnauthorized: false } : false });
   await pg.connect();
+  const ident = /^[a-z_][a-z0-9_]*$/;
+  if (!ident.test(schema)) throw new Error(`Unexpected schema name: ${schema}`);
+  await pg.query(`SET search_path TO "${schema}"`);
+  const tablesThere = Number((await pg.query('SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = $1', [schema])).rows[0].n);
+  if (!tablesThere) throw new Error(`Schema "${schema}" has no tables: run npx prisma migrate deploy first.`);
+  console.log(`Copying into schema "${schema}" (${tablesThere} tables).`);
 
   const [tables] = await my.query('SHOW TABLES');
   const mysqlTables = tables.map((t) => Object.values(t)[0]);
@@ -73,7 +85,7 @@ async function main() {
     if (extra.length) console.log(`${table}: columns not in the schema, not copied: ${extra.join(', ')}`);
     const present = fields.filter((f) => mysqlCols.some((c) => c.Field === (f.dbName || f.name)));
     const [rows] = await my.query(`SELECT ${present.map((f) => `\`${f.dbName || f.name}\``).join(', ')} FROM \`${table}\``);
-    const existing = Number((await pg.query(`SELECT COUNT(*) AS n FROM "${table}"`)).rows[0].n);
+    const existing = Number((await pg.query(`SELECT COUNT(*) AS n FROM "${schema}"."${table}"`)).rows[0].n);
     if (existing) throw new Error(`"${table}" in Postgres already has ${existing} rows. Copy into an empty database.`);
     if (!APPLY) { report.push([table, rows.length, 'to copy']); continue; }
 
@@ -82,21 +94,21 @@ async function main() {
       const chunk = rows.slice(i, i + BATCH);
       const params = [];
       const tuples = chunk.map((r) => `(${present.map((f) => { params.push(later.includes(f.name) ? null : value(f, r[f.dbName || f.name])); return `$${params.length}`; }).join(', ')})`);
-      await pg.query(`INSERT INTO "${table}" (${present.map((f) => `"${f.dbName || f.name}"`).join(', ')}) VALUES ${tuples.join(', ')}`, params);
+      await pg.query(`INSERT INTO "${schema}"."${table}" (${present.map((f) => `"${f.dbName || f.name}"`).join(', ')}) VALUES ${tuples.join(', ')}`, params);
     }
     // Links from a row to another row of the same table, now that every row exists.
     const idField = fields.find((f) => f.isId);
     for (const name of later) {
       for (const r of rows.filter((x) => x[name] !== null)) {
-        await pg.query(`UPDATE "${table}" SET "${name}" = $1 WHERE "${idField.dbName || idField.name}" = $2`, [r[name], value(idField, r[idField.dbName || idField.name])]);
+        await pg.query(`UPDATE "${schema}"."${table}" SET "${name}" = $1 WHERE "${idField.dbName || idField.name}" = $2`, [r[name], value(idField, r[idField.dbName || idField.name])]);
       }
     }
     // New rows carry on from the highest id copied.
     if (idField?.default?.name === 'autoincrement') {
       const col = idField.dbName || idField.name;
-      await pg.query(`SELECT setval(pg_get_serial_sequence('"${table}"', '${col}'), COALESCE(MAX("${col}"), 1), MAX("${col}") IS NOT NULL) FROM "${table}"`);
+      await pg.query(`SELECT setval(pg_get_serial_sequence('"${schema}"."${table}"', '${col}'), COALESCE(MAX("${col}"), 1), MAX("${col}") IS NOT NULL) FROM "${schema}"."${table}"`);
     }
-    const copied = Number((await pg.query(`SELECT COUNT(*) AS n FROM "${table}"`)).rows[0].n);
+    const copied = Number((await pg.query(`SELECT COUNT(*) AS n FROM "${schema}"."${table}"`)).rows[0].n);
     report.push([table, rows.length, copied === rows.length ? 'copied' : `ONLY ${copied} COPIED`]);
   }
 
