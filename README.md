@@ -3,7 +3,7 @@
 The public website and the **Edubridge** learning portals with **live classes** for **Bethel House of God Academy (BHGA)**, *Real Christian Values, Real life Education*. Built from `docs/website-structure.txt` (the "Bethel House of God Academy Website Structure" document) with the same stack and layout as NkashHeaven-HR:
 
 - **frontend/**: React 18, Vite, Tailwind CSS, React Router
-- **backend/**: Node/Express, Prisma, MySQL, Brevo for email
+- **backend/**: Node/Express, Prisma, Postgres (Supabase), Brevo for email
 
 ## Pages
 
@@ -42,13 +42,13 @@ Brand colours are in `frontend/tailwind.config.js`: Royal Blue `#2B5B84`, Warm G
 
 ## Run locally
 
-Prerequisites: Node 18+ and MySQL 8+.
+Prerequisites: Node 18+ and Postgres 15+ (`brew install postgresql@17`).
 
 ```bash
 cd backend
 cp .env.example .env        # then set ADMIN_API_KEY (openssl rand -hex 24)
 npm install
-npm run db:local            # leave running: a private MySQL on port 3318
+npm run db:local            # leave running: a private Postgres on port 5442
 ```
 
 In a second terminal:
@@ -163,12 +163,23 @@ cp .env.production.example .env.production   # fill in your domain, admin key an
 ```
 
 ```bash
-export MYSQL_ROOT_PASSWORD=choose-a-strong-password
+export POSTGRES_PASSWORD=choose-a-strong-password
 ```
 
 ```bash
 docker compose -f docker-compose.prod.yml up -d --build
 ```
+
+### The database (Supabase)
+
+The live database is Postgres on Supabase, in the project shared with Gabon Tourism (schema `gabon`) and Bethel Books (`public`). The school's tables are in their own schema, `bethel_academy`, so add `schema=bethel_academy` to both addresses. On the API host set two addresses from Supabase (Project → Connect → ORMs → Prisma):
+
+- `DATABASE_URL`: the pooled one, port 6543, ending `?pgbouncer=true&connection_limit=1` (serverless functions open many short connections).
+- `DIRECT_URL`: the direct one, port 5432, used by `npx prisma migrate deploy`.
+
+Free Supabase projects pause after a week with no activity (school holidays): open the dashboard and press **Restore** if the site says it cannot reach the database.
+
+**Moving from MySQL (done once, December 2026).** The site ran on MySQL (Aiven) until Aiven ended its free plan. The old migrations are kept in `backend/prisma/migrations_mysql_archive`; Postgres starts from `migrations/0_init`. `backend/scripts/copy-mysql-to-postgres.js` copied every table: with `MYSQL_URL` (the old database) and `DIRECT_URL` (the new, empty one after `prisma migrate deploy`) it shows what it would copy, and with `--apply` it copies, keeps the ids, and sets each id counter to carry on. `import-earlier-applications.js` reads tables only the old MySQL database had, so it no longer runs.
 
 ### Website and API on separate hosts (how bhg-academy.com runs)
 

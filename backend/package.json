@@ -8,7 +8,8 @@
     "postinstall": "prisma generate",
     "dev": "nodemon api/server.js",
     "start": "node api/server.js",
-    "db:local": "sh scripts/mysql-local.sh",
+    "db:local": "sh scripts/pg-local.sh",
+    "db:local:mysql": "sh scripts/mysql-local.sh",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
@@ -36,7 +37,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "mysql2": "^3.27.0",
     "nodemon": "3.1.9",
+    "pg": "^8.23.1",
     "prisma": "5.22.0"
   }
 }

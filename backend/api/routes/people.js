@@ -22,7 +22,7 @@ router.get('/people', a.h(async (req, res) => {
     ...(role ? { role } : {}),
     ...(req.query.phase && PATHWAYS[req.query.phase] ? { phase: req.query.phase } : {}),
     ...(req.user.role !== 'ADMIN' ? { active: true } : {}),
-    ...(q ? { OR: [{ name: { contains: q } }, { email: { contains: q } }, ...(/^\d+$/.test(q) ? [{ id: Number(q) }] : [])] } : {}),
+    ...(q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { email: { contains: q, mode: 'insensitive' } }, ...(/^\d+$/.test(q) ? [{ id: Number(q) }] : [])] } : {}),
   };
   const people = await prisma.user.findMany({ where, orderBy: [{ role: 'asc' }, { name: 'asc' }], take: 500 });
   res.json({ people: people.map(req.user.role === 'ADMIN' ? listView : a.userView) });
