@@ -49,7 +49,7 @@ function Lessons() {
           <button type="button" className="btn-gold btn-sm" onClick={() => start({})}><Plus size={15} />{L('New lesson', 'Nouvelle leçon')}</button>
         </div>
       </div>
-      {opts && <p className={`mb-6 flex items-center gap-2 rounded-2xl p-3 text-[13px] ${opts.ai.enabled ? 'bg-[#F0FDF4] text-[#166534] dark:bg-[#052e16] dark:text-[#4ade80]' : 'bg-gold-cream text-ink-soft'}`}><Sparkles size={16} />{opts.ai.enabled ? L('AI drafting is on: lessons are drafted by Claude. Always check a draft before publishing.', 'La rédaction par IA est activée. Vérifiez toujours un brouillon.') : L('Drafts are built from templates using your outcomes. Fill in the parts in brackets and read the lesson through before publishing.', 'Les brouillons sont construits à partir de modèles et de vos objectifs. Complétez les parties entre crochets et relisez la leçon avant de publier.')}</p>}
+      {opts && <p className={`mb-6 flex items-center gap-2 rounded-2xl p-3 text-[13px] ${opts.ai.enabled ? 'bg-[#F0FDF4] text-[#166534] dark:bg-[#052e16] dark:text-[#4ade80]' : 'bg-gold-cream text-ink-soft'}`}><Sparkles size={16} />{opts.ai.enabled ? L(`AI drafting is on: lessons are drafted by ${opts.ai.name}. Always check a draft before publishing.`, `La rédaction par IA (${opts.ai.name}) est activée. Vérifiez toujours un brouillon.`) : L('Drafts are built from templates using your outcomes. Fill in the parts in brackets and read the lesson through before publishing.', 'Les brouillons sont construits à partir de modèles et de vos objectifs. Complétez les parties entre crochets et relisez la leçon avant de publier.')}</p>}
       <Panel title={L('Start from an example', 'Partir d’un exemple')} className="mb-6">
         <div className="grid gap-3 md:grid-cols-3">
           {STARTERS.map((s) => <button key={s.title} type="button" onClick={() => start(s)} className="rounded-2xl border border-line bg-canvas p-4 text-left transition hover:border-gold"><p className="text-[11px] font-bold uppercase tracking-wider text-gold-deep">{s.subject} · {phaseLabel(s.phase)}</p><p className="mt-1 font-semibold text-royal-ink">{s.title}</p></button>)}
@@ -106,46 +106,99 @@ function Editor({ id }) {
   const [preview, setPreview] = useState(false)
   const [mine, setMine] = useState([])
   const [copilot, setCopilot] = useState(false)
+  const [offer, setOffer] = useState(isNew)
+  const [autoState, setAutoState] = useState('') // '', 'saving', 'saved', 'local'
+  const ownNav = useRef(null) // the id this editor moved to itself after a first save: no need to load it again
+  const saving = useRef(false)
+  const touched = useRef(false) // only what the teacher changes is kept: opening an example to look at it saves nothing
+  const draftId = useRef(Math.random().toString(36).slice(2)) // names this unsaved lesson's browser copy
 
   useEffect(() => {
     portalApi.get('/studio/options').then(({ data }) => setOpts(data)).catch(() => {})
     portalApi.get('/resources', { params: { mine: 1 } }).then(({ data }) => setMine(data.resources)).catch(() => {})
+  }, [])
+  useEffect(() => {
+    if (ownNav.current === id) return
     if (!isNew) {
-      portalApi.get(`/studio/lessons/${id}`).then(({ data }) => { setL(data.lesson); setSaved(JSON.stringify(data.lesson)) }).catch((err) => { toast.error(portalError(err)); navigate('/portal/lesson-studio') })
+      portalApi.get(`/studio/lessons/${id}`).then(({ data }) => {
+        const backup = readBackup(id)
+        if (backup && data.lesson.mine && new Date(backup.at) > new Date(data.lesson.updatedAt) && keyOf(backup.lesson) !== keyOf(data.lesson)) {
+          setL({ ...data.lesson, ...bodyOf(backup.lesson) })
+          toast.success(L('We brought back changes you had not saved yet.', 'Nous avons restauré vos modifications non enregistrées.'), { id: 'lesson-restored', duration: 6000 })
+          touched.current = true
+        } else setL(data.lesson)
+        setSaved(keyOf(data.lesson))
+      }).catch((err) => { toast.error(portalError(err)); navigate('/portal/lesson-studio') })
       return
     }
     const s = location.state || {}
     const cid = Number(params.get('class'))
+    const backup = readBackup('new')
     if (cid) {
       portalApi.get(`/classes/${cid}`).then(({ data: { class: c } }) => setL(blank({ title: c.title, subject: c.subject, syllabusCode: c.syllabusCode || '', phase: c.phase, durationMin: c.durationMin, liveClassId: c.id, context: c.description || '' }))).catch(() => setL(blank()))
+    } else if (!Object.keys(s).length && backup && (backup.lesson.title || backup.lesson.blocks?.length)) {
+      setL(blank(bodyOf(backup.lesson)))
+      if (backup.draftId) draftId.current = backup.draftId
+      touched.current = true
+      setOffer(false)
+      toast((t) => (
+        <span className="text-[14px]">{L('We brought back the lesson you were building.', 'Nous avons restauré la leçon en cours.')}{' '}
+          <button type="button" className="font-semibold text-royal-text underline" onClick={() => { clearBackup('new'); setL(blank()); setOffer(true); toast.dismiss(t.id) }}>{L('Start a blank lesson instead', 'Commencer une leçon vide')}</button></span>
+      ), { id: 'lesson-restored', duration: 10000 })
     } else setL(blank(s))
-    setSaved('')
+    setSaved(keyOf(blank()))
   }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const dirty = l && saved !== null && JSON.stringify(l) !== saved
+  const dirty = Boolean(l && saved !== null && keyOf(l) !== saved)
   useEffect(() => {
     const warn = (e) => { if (dirty) { e.preventDefault(); e.returnValue = '' } }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
+  // Autosave. Every change is kept in this browser at once, so a closed tab, a wrong click or a laptop that switches
+  // off loses nothing. A draft lesson (with a title, subject and phase) is also saved to the school a few seconds after
+  // the last change; a published lesson waits for "Save" so learners never see a half-made change.
+  useEffect(() => {
+    if (!l || !dirty || !touched.current || !(isNew || l.mine)) return undefined
+    writeBackup(isNew ? 'new' : id, l, draftId.current)
+    const ready = l.title?.trim() && l.subject?.trim() && l.phase && !l.published && busy !== 'build'
+    setAutoState(ready ? '' : 'local')
+    if (!ready) return undefined
+    const t = setTimeout(() => autosave(), 4000)
+    return () => clearTimeout(t)
+  }, [l, dirty]) // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!l) return <p className="text-ink-muted">Loading…</p>
-  const set = (patch) => setL((x) => ({ ...x, ...patch }))
+  const set = (patch) => { touched.current = true; setL((x) => ({ ...x, ...patch })) }
   const canEdit = isNew || l.mine
-  const body = (extra = {}) => ({
-    title: l.title, subject: l.subject, syllabusCode: l.syllabusCode || '', phase: l.phase, durationMin: Number(l.durationMin), format: l.format, styleId: l.styleId, tone: l.tone || '', hook: l.hook || '',
-    context: l.context || '', outcomes: l.outcomes, blocks: l.blocks, cards: l.cards, conceptMap: l.conceptMap, worked: l.worked, practice: l.practice, resourceIds: l.resourceIds,
-    liveClassId: l.liveClassId, aiDrafted: l.aiDrafted, ...extra,
-  })
+  const body = (extra = {}) => bodyOf(l, extra)
+  const stored = (lesson, sentKey) => {
+    setSaved(sentKey ?? keyOf(lesson))
+    clearBackup(isNew ? 'new' : id)
+    if (isNew) markSaved(draftId.current)
+    if (isNew) { ownNav.current = String(lesson.id); navigate(`/portal/lesson-studio/${lesson.id}`, { replace: true }) }
+  }
   const save = async (extra = {}) => {
     if (!l.title || !l.subject || !l.phase) { setStep(1); toast.error(L('Give the lesson a title, subject and phase first (step 1).', 'Titre, matière et cycle d’abord (étape 1).')); return null }
-    setBusy('save')
+    if (saving.current) await new Promise((r) => setTimeout(r, 1500))
+    setBusy('save'); saving.current = true
     try {
       const { data } = isNew ? await portalApi.post('/studio/lessons', body(extra)) : await portalApi.patch(`/studio/lessons/${l.id}`, body(extra))
-      setL(data.lesson); setSaved(JSON.stringify(data.lesson))
-      if (isNew) navigate(`/portal/lesson-studio/${data.lesson.id}`, { replace: true })
+      setL(data.lesson); stored(data.lesson); setAutoState('')
       return data.lesson
-    } catch (err) { toast.error(portalError(err)); return null } finally { setBusy('') }
+    } catch (err) { toast.error(portalError(err)); return null } finally { setBusy(''); saving.current = false }
+  }
+  // A quiet save: the teacher keeps typing, so only the server's own fields (its id, the teacher) are taken back.
+  const autosave = async () => {
+    if (saving.current) return
+    saving.current = true; setAutoState('saving')
+    const sent = bodyOf(l)
+    try {
+      const { data } = isNew ? await portalApi.post('/studio/lessons', sent) : await portalApi.patch(`/studio/lessons/${l.id}`, sent)
+      setL((x) => ({ ...x, id: data.lesson.id, teacher: data.lesson.teacher, teacherId: data.lesson.teacherId, mine: true, updatedAt: data.lesson.updatedAt, createdAt: data.lesson.createdAt }))
+      stored(data.lesson, JSON.stringify(sent)); setAutoState('saved')
+    } catch { setAutoState('local') } finally { saving.current = false }
   }
   const publish = async (on) => {
     const x = await save({ published: on })
@@ -153,7 +206,7 @@ function Editor({ id }) {
   }
   const remove = async () => {
     if (!window.confirm(L(`Delete "${l.title}"? This cannot be undone.`, `Supprimer « ${l.title} » ?`))) return
-    try { await portalApi.delete(`/studio/lessons/${l.id}`); setSaved(JSON.stringify(l)); navigate('/portal/lesson-studio') } catch (err) { toast.error(portalError(err)) }
+    try { await portalApi.delete(`/studio/lessons/${l.id}`); clearBackup(id); setSaved(keyOf(l)); navigate('/portal/lesson-studio') } catch (err) { toast.error(portalError(err)) }
   }
 
   const compose = async () => {
@@ -166,6 +219,23 @@ function Editor({ id }) {
       set({ blocks: d.blocks, cards: d.cards, conceptMap: d.conceptMap, worked: d.worked, practice: d.practice, aiDrafted: data.source === 'ai' })
       toast.success(data.source === 'ai' ? L('Drafted by AI. Read it through and edit before publishing.', 'Brouillon IA prêt. Relisez avant de publier.') : L('Template draft ready: fill in the parts in brackets.', 'Brouillon prêt : complétez les parties entre parenthèses.'), { duration: 6000 })
     } catch (err) { toast.error(portalError(err)) } finally { setBusy('') }
+  }
+  // "Let the AI build it": outcomes (unless the teacher wrote some), then the whole lesson, saved as a draft to review.
+  const buildForMe = async (f) => {
+    const base = { ...l, ...f }
+    touched.current = true // what the teacher typed in the offer is kept even if the AI fails
+    setL(base); setOffer(false); setStep(4); setBusy('build')
+    try {
+      let outcomes = base.outcomes
+      if (!outcomes.length) outcomes = (await portalApi.post('/studio/compose', { ...bodyOf(base), what: 'outcomes' }, { timeout: 120000 })).data.outcomes
+      const { data } = await portalApi.post('/studio/compose', { ...bodyOf({ ...base, outcomes }), what: 'lesson' }, { timeout: 150000 })
+      const d = data.draft
+      const built = { ...base, outcomes, blocks: d.blocks, cards: d.cards, conceptMap: d.conceptMap, worked: d.worked, practice: d.practice, aiDrafted: data.source === 'ai' }
+      setL(built)
+      const { data: s } = isNew ? await portalApi.post('/studio/lessons', bodyOf(built)) : await portalApi.patch(`/studio/lessons/${l.id}`, bodyOf(built))
+      setL(s.lesson); stored(s.lesson)
+      toast.success(L('Your lesson is built and saved as a draft. Read it through and change anything before publishing.', 'Leçon construite et enregistrée en brouillon. Relisez-la avant de publier.'), { duration: 8000 })
+    } catch (err) { toast.error(portalError(err)); setStep(1) } finally { setBusy('') }
   }
   const suggestOutcomes = async () => {
     if (!l.title) { toast.error(L('Write a title first.', 'Écrivez d’abord un titre.')); return }
@@ -186,7 +256,7 @@ function Editor({ id }) {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link to="/portal/lesson-studio" className="inline-flex items-center gap-1 text-[14px] font-semibold text-royal-text hover:underline"><ArrowLeft size={15} />{L('Lesson Studio', 'Studio de leçons')}</Link>
         <div className="flex flex-wrap items-center gap-2">
-          {dirty && <span className="text-[13px] font-semibold text-gold-deep">{L('Unsaved changes', 'Modifications non enregistrées')}</span>}
+          {canEdit && <SaveState dirty={dirty} state={autoState} published={l.published} />}
           <button type="button" className={preview ? 'btn-gold btn-sm' : 'btn-outline btn-sm'} onClick={() => setPreview(!preview)}><Eye size={14} />{preview ? L('Back to editing', 'Modifier') : L('Learner preview', 'Aperçu élève')}</button>
           <button type="button" className="btn-outline btn-sm" onClick={() => exportMarkdown(l, attached)}><Download size={14} />Markdown</button>
           <button type="button" className="btn-outline btn-sm" onClick={() => { setPreview(true); setTimeout(() => window.print(), 300) }}><Printer size={14} />{L('Print', 'Imprimer')}</button>
@@ -199,6 +269,7 @@ function Editor({ id }) {
         </div>
       </div>
 
+      {offer && opts?.ai.enabled && !l.blocks.length && canEdit && <BuildOffer initial={l} aiName={opts.ai.name} onBuild={buildForMe} onSkip={() => setOffer(false)} />}
       {preview ? <LessonPlayer lesson={{ ...l, resources: attached, style: opts?.styles.find((s) => s.id === l.styleId)?.name, teacher: l.teacher || { name: user.name } }} preview /> : (
         <div className={`grid items-start gap-6 ${copilot ? 'xl:grid-cols-[1fr_22rem]' : ''}`}>
           <div className="min-w-0 space-y-6">
@@ -208,6 +279,7 @@ function Editor({ id }) {
                 <h1 className="font-serif text-4xl font-semibold text-royal-ink">{l.title || L('New lesson', 'Nouvelle leçon')}</h1>
               </div>
             </div>
+            {!isNew && l.mine && opts?.ai.enabled && <TutorLog id={l.id} />}
             <nav className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label={L('Steps', 'Étapes')}>
               {steps.map(([n, label]) => <button key={n} type="button" onClick={() => setStep(n)} className={`rounded-2xl border p-3 text-left transition ${step === n ? 'border-gold bg-gold-cream shadow-glow' : 'border-line bg-surface hover:border-gold'}`}><span className="block text-[11px] font-bold uppercase tracking-wider text-gold-deep">{L('Step', 'Étape')} {n}</span><span className="font-semibold text-royal-ink">{label}</span></button>)}
             </nav>
@@ -255,8 +327,8 @@ function Editor({ id }) {
 
             {step === 4 && (
               <>
-                <Panel title={L('Build the lesson', 'Construire la leçon')} action={<button type="button" className="btn-gold btn-sm" onClick={compose} disabled={busy === 'compose'}>{busy === 'compose' ? <Loader2 size={15} className="animate-spin" /> : <Wand2 size={15} />}{opts?.ai.enabled ? L('Draft with AI', 'Rédiger avec l’IA') : L('Draft from template', 'Brouillon depuis un modèle')}</button>}>
-                  {busy === 'compose' && opts?.ai.enabled && <p className="mb-3 rounded-2xl bg-royal-soft p-3 text-[13px] text-royal-text">{L('Claude is drafting the whole lesson. This usually takes 20 to 60 seconds.', 'Claude rédige la leçon : 20 à 60 secondes.')}</p>}
+                <Panel title={L('Build the lesson', 'Construire la leçon')} action={<button type="button" className="btn-gold btn-sm" onClick={compose} disabled={busy === 'compose' || busy === 'build'}>{busy === 'compose' ? <Loader2 size={15} className="animate-spin" /> : <Wand2 size={15} />}{opts?.ai.enabled ? L('Draft with AI', 'Rédiger avec l’IA') : L('Draft from template', 'Brouillon depuis un modèle')}</button>}>
+                  {(busy === 'compose' || busy === 'build') && opts?.ai.enabled && <p className="mb-3 flex items-center gap-2 rounded-2xl bg-royal-soft p-3 text-[13px] text-royal-text"><Loader2 size={15} className="shrink-0 animate-spin" />{L(`${opts.ai.name} is building the whole lesson: outcomes, blocks, flash cards, concept map, worked example and practice. This usually takes 20 to 60 seconds.`, `${opts.ai.name} construit toute la leçon : 20 à 60 secondes.`)}</p>}
                   <Pacing planned={planned} total={Number(l.durationMin) || 0} blocks={l.blocks} />
                   {l.blocks.length ? (
                     <ol className="mt-4 space-y-3">
@@ -287,6 +359,112 @@ function Editor({ id }) {
           {copilot && <Copilot lesson={body()} ai={opts?.ai.enabled} onClose={() => setCopilot(false)} />}
         </div>
       )}
+    </div>
+  )
+}
+
+// What learners asked the AI tutor about this lesson; worrying messages first.
+function TutorLog({ id }) {
+  const { L, lang } = useLang()
+  const [rows, setRows] = useState(null)
+  const [open, setOpen] = useState(false)
+  useEffect(() => { portalApi.get(`/studio/lessons/${id}/tutor`).then(({ data }) => setRows(data.messages)).catch(() => setRows([])) }, [id])
+  if (!rows?.length) return null
+  const flagged = rows.filter((m) => m.flagged).length
+  return (
+    <div className={`rounded-2xl border p-4 ${flagged ? 'border-[#DC2626]/50 bg-[#FEF2F2] dark:bg-[#450a0a]' : 'border-line bg-surface'}`}>
+      <button type="button" className="flex w-full items-center justify-between gap-3 text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <span className="flex items-center gap-2 font-semibold text-royal-ink"><Bot size={16} />{L(`Learners asked the AI tutor ${rows.length} question${rows.length === 1 ? '' : 's'}`, `${rows.length} question(s) au tuteur IA`)}{flagged ? <span className="rounded-full bg-[#DC2626] px-2 py-0.5 text-[11px] font-bold text-white">{flagged} {L('need your attention', 'à voir')}</span> : null}</span>
+        <span className="text-[13px] font-semibold text-royal-text">{open ? L('Hide', 'Masquer') : L('Read them', 'Lire')}</span>
+      </button>
+      {open && (
+        <ul className="mt-3 max-h-[28rem] space-y-3 overflow-y-auto">
+          {rows.map((m) => (
+            <li key={m.id} className={`rounded-xl border p-3 text-[14px] ${m.flagged ? 'border-[#DC2626] bg-surface' : 'border-line bg-canvas'}`}>
+              <p className="text-[12px] text-ink-muted">{m.user.name}{m.user.grade ? ` · ${m.user.grade}` : ''} · {sastDay(m.createdAt, lang)}{m.flagged ? <b className="text-[#B91C1C]"> · {L('The tutor was worried by this message: please check on this learner.', 'Message inquiétant : prenez des nouvelles de l’élève.')}</b> : ''}</p>
+              <p className="mt-1 font-semibold text-royal-ink">{m.question}</p>
+              <p className="mt-1 whitespace-pre-line text-ink-soft">{m.answer}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+// What the teacher has made, and its copy kept in this browser until the school has it.
+const keyOf = (l) => JSON.stringify(bodyOf(l))
+const backupKey = (id) => `bhga-lesson-backup:${id}`
+// Unsaved new lessons that have since reached the school: a late copy of one of them is never brought back.
+const SAVED_DRAFTS = 'bhga-lesson-drafts-saved'
+const savedDrafts = () => { try { return JSON.parse(localStorage.getItem(SAVED_DRAFTS) || '[]') } catch { return [] } }
+function markSaved(draftId) {
+  try { localStorage.setItem(SAVED_DRAFTS, JSON.stringify([...savedDrafts().filter((d) => d !== draftId), draftId].slice(-30))) } catch { /* nothing to keep */ }
+}
+function readBackup(id) {
+  try {
+    const b = JSON.parse(localStorage.getItem(backupKey(id)) || 'null')
+    if (!b?.lesson) return null
+    if (id === 'new' && savedDrafts().includes(b.draftId)) { clearBackup(id); return null }
+    return b
+  } catch { return null }
+}
+function writeBackup(id, lesson, draftId) {
+  try { localStorage.setItem(backupKey(id), JSON.stringify({ at: new Date().toISOString(), draftId, lesson: bodyOf(lesson) })) } catch { /* storage full or blocked: the server save still runs */ }
+}
+function clearBackup(id) {
+  try { localStorage.removeItem(backupKey(id)) } catch { /* nothing to clear */ }
+}
+
+function SaveState({ dirty, state, published }) {
+  const { L } = useLang()
+  if (state === 'saving') return <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-ink-muted"><Loader2 size={13} className="animate-spin" />{L('Saving…', 'Enregistrement…')}</span>
+  if (!dirty) return state === 'saved' ? <span className="text-[13px] font-semibold text-[#15803D] dark:text-[#4ade80]">{L('All changes saved', 'Tout est enregistré')}</span> : null
+  return <span className="text-[13px] font-semibold text-gold-deep" title={L('Kept safely in this browser until you save', 'Conservé dans ce navigateur jusqu’à l’enregistrement')}>{published ? L('Unsaved changes (kept on this computer) · press Save to update learners', 'Modifications gardées sur cet ordinateur · enregistrez pour les élèves') : L('Unsaved changes · kept on this computer', 'Modifications gardées sur cet ordinateur')}</span>
+}
+
+const bodyOf = (l, extra = {}) => ({
+  title: l.title, subject: l.subject, syllabusCode: l.syllabusCode || '', phase: l.phase, durationMin: Number(l.durationMin), format: l.format, styleId: l.styleId, tone: l.tone || '', hook: l.hook || '',
+  context: l.context || '', outcomes: l.outcomes, blocks: l.blocks, cards: l.cards, conceptMap: l.conceptMap, worked: l.worked, practice: l.practice, resourceIds: l.resourceIds,
+  liveClassId: l.liveClassId, aiDrafted: l.aiDrafted, ...extra,
+})
+
+// The offer shown when a new lesson opens: give the AI the basics and it builds the whole lesson.
+function BuildOffer({ initial, aiName, onBuild, onSkip }) {
+  const { L } = useLang()
+  const [f, setF] = useState({ title: initial.title || '', subject: initial.subject || '', phase: initial.phase || '', durationMin: initial.durationMin || 45, context: initial.context || '' })
+  const first = useRef(null)
+  useEffect(() => {
+    first.current?.focus()
+    const esc = (e) => { if (e.key === 'Escape') onSkip() }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [onSkip])
+  const submit = (e) => {
+    e.preventDefault()
+    if (!f.title.trim() || !f.subject.trim() || !f.phase) { toast.error(L('Give the lesson a topic, subject and phase.', 'Indiquez le sujet, la matière et le cycle.')); return }
+    onBuild({ ...f, title: f.title.trim(), subject: f.subject.trim(), durationMin: Math.min(240, Math.max(10, Number(f.durationMin) || 45)) })
+  }
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto p-4" role="dialog" aria-modal="true" aria-labelledby="build-offer-title">
+      <div className="absolute inset-0 bg-royal-night/60" onClick={onSkip} />
+      <form onSubmit={submit} className="relative w-full max-w-lg rounded-3xl bg-surface p-6 shadow-pop">
+        <button type="button" onClick={onSkip} className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full hover:bg-royal-soft" aria-label={L('Close', 'Fermer')}><X size={18} /></button>
+        <span className="grid h-11 w-11 place-items-center rounded-2xl bg-gold-cream text-gold-deep"><Wand2 size={20} /></span>
+        <h2 id="build-offer-title" className="mt-3 font-serif text-2xl font-semibold text-royal-ink">{L('Let the AI build this lesson for you?', 'Laisser l’IA construire cette leçon ?')}</h2>
+        <p className="mt-1 text-[14px] text-ink-soft">{L(`Tell ${aiName} what the lesson is about. It writes the outcomes, lesson blocks, flash cards, concept map, worked example and practice questions, and saves them as a draft for you to check and change.`, `Dites à ${aiName} le sujet de la leçon : il rédige tout et l’enregistre en brouillon.`)}</p>
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <Field label={L('What is the lesson about?', 'Sujet de la leçon')} required className="sm:col-span-2"><input ref={first} className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} maxLength={160} placeholder={L('e.g. Photosynthesis', 'ex. La photosynthèse')} /></Field>
+          <Field label={L('Subject', 'Matière')} required><SubjectInput id="build-offer-subjects" value={f.subject} onChange={(subject) => setF({ ...f, subject })} /></Field>
+          <Field label={L('Length (minutes)', 'Durée (minutes)')}><input type="number" className="input" min={10} max={240} step={5} value={f.durationMin} onChange={(e) => setF({ ...f, durationMin: e.target.value })} /></Field>
+          <Field label={L('Phase', 'Cycle')} required className="sm:col-span-2"><PhaseSelect value={f.phase} onChange={(phase) => setF({ ...f, phase })} /></Field>
+          <Field label={L('Anything the AI should know (optional)', 'À savoir pour l’IA (optionnel)')} className="sm:col-span-2"><textarea className="input min-h-[70px]" value={f.context} onChange={(e) => setF({ ...f, context: e.target.value })} maxLength={4000} placeholder={L('What learners already know, common mistakes, a focus for this class…', 'Prérequis, erreurs fréquentes…')} /></Field>
+        </div>
+        <div className="mt-6 flex flex-wrap justify-end gap-2">
+          <button type="button" className="btn-outline btn-sm" onClick={onSkip}>{L('I’ll build it myself', 'Je la construis moi-même')}</button>
+          <button type="submit" className="btn-gold btn-sm"><Wand2 size={15} />{L('Build it for me', 'Construire pour moi')}</button>
+        </div>
+      </form>
     </div>
   )
 }

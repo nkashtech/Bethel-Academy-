@@ -32,7 +32,7 @@ model Enquiry {
 
 // Admissions page full student registration & enrollment application.
 model Application {
-  id            Int    @id @default(autoincrement())
+  id            Int     @id @default(autoincrement())
   referenceCode String? @unique @db.VarChar(32)
   // Which form it came from: "full" (this one), "registration-v1" (Nov 2026 form, imported from its saved
   // answers), or "basic" (the first short form). Older forms did not ask every question shown in the inbox.
@@ -122,7 +122,6 @@ model Application {
   parentUserId  Int?
 
   @@index([createdAt])
-
   @@index([learnerUserId])
   @@index([parentUserId])
 }
@@ -204,15 +203,16 @@ model User {
   lastLoginAt       DateTime?
   createdAt         DateTime  @default(now())
 
-  teaching     LiveClass[]
-  participants LiveParticipant[]
-  messages     Message[]
-  resources    Resource[]
-  assignments  Assignment[]
-  submissions  Submission[]   @relation("SubmissionLearner")
-  quizzes      Quiz[]
-  attempts     QuizAttempt[]
+  teaching      LiveClass[]
+  participants  LiveParticipant[]
+  messages      Message[]
+  resources     Resource[]
+  assignments   Assignment[]
+  submissions   Submission[]      @relation("SubmissionLearner")
+  quizzes       Quiz[]
+  attempts      QuizAttempt[]
   studioLessons StudioLesson[]
+  tutorMessages TutorMessage[]
 
   @@index([role])
   @@index([guardianEmail])
@@ -538,10 +538,28 @@ model StudioLesson {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  teacher User @relation(fields: [teacherId], references: [id])
+  teacher       User           @relation(fields: [teacherId], references: [id])
+  tutorMessages TutorMessage[]
 
   @@index([phase, published])
   @@index([teacherId])
+}
+
+// What a learner asked the AI tutor about a lesson, and its answer: the lesson's teacher and admins can read them.
+model TutorMessage {
+  id        Int      @id @default(autoincrement())
+  lessonId  Int
+  userId    Int
+  question  String   @db.Text
+  answer    String   @db.Text
+  flagged   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  lesson StudioLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([lessonId, createdAt])
+  @@index([userId, createdAt])
 }
 
 // A learner's experience points and what they have completed in the Learning Studio.

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { NavLink } from 'react-router-dom'
+import axios from 'axios'
 import toast from 'react-hot-toast'
 import { FileText, Loader2, Paperclip, X } from 'lucide-react'
 import { subjects } from '../content/site'
@@ -9,12 +10,25 @@ import { PHASES } from './ui'
 
 // Small pieces the learning pages share: uploads, opening files, subject and phase pickers, tabs and score bars.
 
-// Uploads a PDF or picture (4 MB) and returns the signed file record the API expects back.
-export async function uploadFile(file, folder) {
-  const fd = new FormData()
-  fd.append('file', file)
-  const { data } = await portalApi.post('/uploads', fd, { params: { folder }, timeout: 60000, headers: { 'Content-Type': 'multipart/form-data' } })
-  return data.file
+// Uploads a PDF or picture and returns the signed file record the API expects back. Up to 4 MB it passes through the
+// API; bigger files (to 20 MB) go straight to storage, and the API then checks what arrived.
+export const MAX_UPLOAD_MB = 20
+const SMALL = 4 * 1048576
+export async function uploadFile(file, folder, onProgress) {
+  if (file.size <= SMALL) {
+    const fd = new FormData()
+    fd.append('file', file)
+    const { data } = await portalApi.post('/uploads', fd, { params: { folder }, timeout: 60000, headers: { 'Content-Type': 'multipart/form-data' }, onUploadProgress: (e) => e.total && onProgress?.(Math.round((e.loaded * 100) / e.total)) })
+    return data.file
+  }
+  const { data } = await portalApi.post('/uploads/presign', { fileName: file.name, mimeType: file.type, sizeBytes: file.size }, { params: { folder } })
+  try {
+    await axios.put(data.uploadUrl, file, { headers: { 'Content-Type': data.file.mimeType }, timeout: 0, onUploadProgress: (e) => e.total && onProgress?.(Math.round((e.loaded * 100) / e.total)) })
+  } catch (err) {
+    if (!err.response) throw new Error('Files over 4 MB go straight to the school’s storage, and it did not accept this one. Check your connection, or make the file smaller than 4 MB. If it keeps happening, tell the school office: the storage needs the upload rule from the README.')
+    throw err
+  }
+  return (await portalApi.post('/uploads/confirm', { file: data.file })).data.file
 }
 
 // Opens a stored file in a new tab. The tab opens first so the browser doesn't block it as a pop-up.
@@ -36,14 +50,15 @@ export const fileSize = (n) => (!n ? '' : n > 1048576 ? `${(n / 1048576).toFixed
 export function FilePick({ folder, value, onChange, label, accept = 'application/pdf,image/jpeg,image/png,image/webp', dark }) {
   const { L } = useLang()
   const [busy, setBusy] = useState(false)
+  const [progress, setProgress] = useState(0)
   const input = useRef(null)
   const pick = async (e) => {
     const f = e.target.files?.[0]
     e.target.value = ''
     if (!f) return
-    if (f.size > 4 * 1048576) { toast.error(L('Files must be 4 MB or smaller.', 'Les fichiers doivent faire 4 Mo au plus.')); return }
-    setBusy(true)
-    try { onChange(await uploadFile(f, folder)) } catch (err) { toast.error(portalError(err)) } finally { setBusy(false) }
+    if (f.size > MAX_UPLOAD_MB * 1048576) { toast.error(L(`Files must be ${MAX_UPLOAD_MB} MB or smaller. This one is ${fileSize(f.size)}.`, `Les fichiers doivent faire ${MAX_UPLOAD_MB} Mo au plus.`)); return }
+    setBusy(true); setProgress(0)
+    try { onChange(await uploadFile(f, folder, setProgress)) } catch (err) { toast.error(err.response ? portalError(err) : err.message, { duration: 10000 }) } finally { setBusy(false) }
   }
   return (
     <div className={`flex flex-wrap items-center gap-2 rounded-2xl border border-dashed p-3 ${dark ? 'border-white/25' : 'border-line'}`}>
@@ -55,10 +70,10 @@ export function FilePick({ folder, value, onChange, label, accept = 'application
         </>
       ) : (
         <button type="button" className={dark ? 'btn-outline-light btn-sm' : 'btn-outline btn-sm'} disabled={busy} onClick={() => input.current?.click()}>
-          {busy ? <Loader2 size={15} className="animate-spin" /> : <Paperclip size={15} />}{label || L('Attach PDF or photo', 'Joindre un PDF ou une photo')}
+          {busy ? <Loader2 size={15} className="animate-spin" /> : <Paperclip size={15} />}{busy && progress ? `${progress}%` : label || L('Attach PDF or photo', 'Joindre un PDF ou une photo')}
         </button>
       )}
-      {!value && <span className={`text-[12px] ${dark ? 'text-white/60' : 'text-ink-muted'}`}>{L('PDF, JPG, PNG or WebP · up to 4 MB', 'PDF, JPG, PNG ou WebP · 4 Mo max.')}</span>}
+      {!value && <span className={`text-[12px] ${dark ? 'text-white/60' : 'text-ink-muted'}`}>{L(`PDF, JPG, PNG or WebP · up to ${MAX_UPLOAD_MB} MB`, `PDF, JPG, PNG ou WebP · ${MAX_UPLOAD_MB} Mo max.`)}</span>}
     </div>
   )
 }

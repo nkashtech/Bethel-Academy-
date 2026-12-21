@@ -100,7 +100,7 @@ export default function Progress() {
           </Panel>
           <Panel title={L('Quiz & mock results', 'Résultats des quiz')}>
             {d.quizzes.length ? (
-              <ul className="space-y-3">{d.quizzes.map((q) => <li key={q.id} className="space-y-1"><div className="flex justify-between gap-3 text-[14px]"><span className="truncate text-royal-ink">{q.title}</span><b>{q.score}/{q.total}</b></div><Meter value={q.percent} label={q.title} /><p className="text-[12px] text-ink-muted">{q.kind === 'MOCK' ? L('Mock exam', 'Examen blanc') : L('Practice', 'Entraînement')} · {q.subject} · {sastDay(q.finishedAt, lang)}</p></li>)}</ul>
+              <ul className="space-y-3">{d.quizzes.map((q) => <li key={q.id} className="space-y-1"><div className="flex justify-between gap-3 text-[14px]"><span className="truncate text-royal-ink">{q.title}</span><b>{q.toMark ? <span className="font-semibold text-gold-deep">{L('Being marked', 'En correction')}</span> : `${q.score}/${q.total}`}</b></div><Meter value={q.percent} label={q.title} /><p className="text-[12px] text-ink-muted">{q.kind === 'MOCK' ? L('Mock exam', 'Examen blanc') : L('Practice', 'Entraînement')} · {q.subject} · {sastDay(q.finishedAt, lang)}</p></li>)}</ul>
             ) : <Empty>{L('No quizzes finished yet.', 'Aucun quiz terminé.')}</Empty>}
           </Panel>
           <div className="space-y-2 rounded-3xl border border-gold/50 bg-gold-cream p-6">

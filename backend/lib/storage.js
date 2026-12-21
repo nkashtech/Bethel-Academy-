@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const path = require('path');
-const { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } = require('@aws-sdk/client-s3');
+const { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand, DeleteObjectCommand } = require('@aws-sdk/client-s3');
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const { HttpError } = require('../api/middleware/validation');
 
@@ -173,6 +173,47 @@ async function presignMediaUpload({ fileName, mimeType, sizeBytes }) {
   return { uploadUrl, file: { ...meta, token: signUploadToken(meta) } };
 }
 
+// Edubridge PDFs and pictures over 4 MB (a scanned question paper, say) can't pass through the API on Vercel: the
+// browser sends them straight to R2 (the bucket's CORS rule, see README), then confirmFileUpload checks what arrived.
+const MAX_DIRECT_BYTES = 20 * 1024 * 1024;
+async function presignFileUpload({ fileName, mimeType, sizeBytes, folder }) {
+  const type = String(mimeType || '').toLowerCase() === 'image/jpg' ? 'image/jpeg' : String(mimeType || '').toLowerCase();
+  const ext = ALLOWED_TYPES[type];
+  if (!ext) throw new HttpError(400, 'Please upload a PDF, JPG, PNG or WebP file.');
+  const size = Number(sizeBytes);
+  if (!Number.isInteger(size) || size <= 0) throw new HttpError(400, 'The file appears to be empty.');
+  if (size > MAX_DIRECT_BYTES) throw new HttpError(400, 'Files must be 20 MB or smaller. Scan in black and white, or save the PDF smaller.');
+  const storageKey = `edubridge/${folder}/${new Date().getUTCFullYear()}/${crypto.randomUUID()}.${ext}`;
+  const uploadUrl = await getSignedUrl(getClient(), new PutObjectCommand({ Bucket: process.env.AWS_BUCKET, Key: storageKey, ContentType: type }), { expiresIn: 3600 });
+  // Signed as "pending": it becomes an attachable file only once confirmFileUpload has checked it.
+  const meta = { docType: `pending:${folder}`, storageKey, originalName: sanitizeFilename(fileName), mimeType: type, sizeBytes: size };
+  return { uploadUrl, file: { ...meta, token: signUploadToken(meta) } };
+}
+
+async function confirmFileUpload(file) {
+  if (!verifyUploadToken(file) || !String(file.docType).startsWith('pending:')) throw new HttpError(400, 'That upload could not be checked. Please upload the file again.');
+  const folder = file.docType.slice('pending:'.length);
+  const bucket = process.env.AWS_BUCKET;
+  let head;
+  try {
+    head = await getClient().send(new HeadObjectCommand({ Bucket: bucket, Key: file.storageKey }));
+  } catch {
+    throw new HttpError(400, 'The file did not reach storage. Please upload it again.');
+  }
+  const size = Number(head.ContentLength);
+  let first = Buffer.alloc(0);
+  if (size > 0 && size <= MAX_DIRECT_BYTES) {
+    const got = await getClient().send(new GetObjectCommand({ Bucket: bucket, Key: file.storageKey, Range: 'bytes=0-15' }));
+    first = Buffer.from(await got.Body.transformToByteArray());
+  }
+  if (!size || size > MAX_DIRECT_BYTES || !verifyMagicBytes(first, file.mimeType)) {
+    await deleteDocument(file.storageKey).catch(() => {});
+    throw new HttpError(400, size > MAX_DIRECT_BYTES ? 'Files must be 20 MB or smaller.' : 'The file content does not match its type. Please upload a valid PDF, JPG, PNG or WebP file.');
+  }
+  const meta = { docType: folder, storageKey: file.storageKey, originalName: file.originalName, mimeType: file.mimeType, sizeBytes: size };
+  return { ...meta, token: signUploadToken(meta) };
+}
+
 async function deleteDocument(storageKey) {
   await getClient().send(
     new DeleteObjectCommand({
@@ -188,6 +229,9 @@ module.exports = {
   uploadDocument,
   uploadFile,
   presignMediaUpload,
+  presignFileUpload,
+  confirmFileUpload,
+  MAX_DIRECT_BYTES,
   putObject,
   sanitizeFilename,
   verifyUploadToken,
