@@ -172,7 +172,7 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 ### The database (Supabase)
 
-The live database is Postgres on Supabase, in its own project (school records are kept apart from other apps). On the API host set two addresses from Supabase (Project → Connect → ORMs → Prisma):
+The live database is Postgres on Supabase, in the project shared with Gabon Tourism (schema `gabon`) and Bethel Books (`public`). The school's tables are in their own schema, `bethel_academy`, so add `schema=bethel_academy` to both addresses. On the API host set two addresses from Supabase (Project → Connect → ORMs → Prisma):
 
 - `DATABASE_URL`: the pooled one, port 6543, ending `?pgbouncer=true&connection_limit=1` (serverless functions open many short connections).
 - `DIRECT_URL`: the direct one, port 5432, used by `npx prisma migrate deploy`.
