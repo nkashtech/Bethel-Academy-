@@ -241,9 +241,7 @@ export default function Home() {
             {pathways.map((p, i) => (
               <Reveal key={p.id} delay={i * 110} className="h-full">
                 <Link to={`/academics#${p.id}`} data-tilt="6" className="group relative flex h-full flex-col overflow-hidden rounded-[2rem] border border-line bg-surface shadow-soft transition duration-500 ease-premium hover:-translate-y-2 hover:border-gold/50 hover:shadow-pop">
-                  <div className={`relative h-48 overflow-hidden ${phaseTint[i]}`}>
-                    <img src={photos[p.photo]} alt="" loading="lazy" className="h-full w-full object-cover transition duration-[1.2s] ease-premium group-hover:scale-110" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-royal-night/80 via-royal-night/10 to-transparent" />
+                  <div className={`relative h-24 overflow-hidden ${phaseTint[i]}`}>
                     <span className="absolute bottom-3 left-4 rounded-full bg-paper/95 px-3 py-1 text-[12px] font-bold text-[#14304A] backdrop-blur">{p.grades}</span>
                     <span className="absolute right-4 top-4 font-serif text-4xl font-bold text-white/60">0{i + 1}</span>
                   </div>
