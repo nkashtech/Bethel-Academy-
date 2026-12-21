@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { useLang } from '../lang'
 import { openFile } from '../kit'
 import { ConceptCheck } from './explorers'
+import Tutor from './Tutor'
 
 export const BLOCK = {
   teach: ['Teaching', 'Enseignement', 'bg-royal-soft text-royal-text'],
@@ -128,6 +129,8 @@ export default function LessonPlayer({ lesson: l, award, preview }) {
         )}
         {l.hook && <p className="mt-3 text-[14px] text-gold-bright">🎮 {l.hook}</p>}
       </section>
+
+      {l.tutor && l.id && <Tutor lesson={l} step={Math.min(step, Math.max(blocks.length - 1, 0))} />}
 
       {blocks.length > 0 && (
         <Section title={L('Lesson', 'Leçon')} icon={PlayCircle}>

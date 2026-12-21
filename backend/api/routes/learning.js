@@ -4,7 +4,7 @@ const prisma = require('../../lib/prisma');
 const { PATHWAYS } = require('../../lib/options');
 const { authenticate, requireRole, h } = require('../../lib/auth');
 const live = require('../../lib/live');
-const { MAX_FILE_BYTES, uploadFile, presignMediaUpload, verifyUploadToken, getSignedDownloadUrl, deleteDocument } = require('../../lib/storage');
+const { MAX_FILE_BYTES, uploadFile, presignMediaUpload, presignFileUpload, confirmFileUpload, verifyUploadToken, getSignedDownloadUrl, deleteDocument } = require('../../lib/storage');
 const v = require('../middleware/validation');
 
 // Recordings, study packs and past papers; homework, marking and the gradebook; mock exams and practice quizzes;
@@ -69,7 +69,7 @@ const signed = async (key, name, download) => ({ url: await getSignedDownloadUrl
 const removeFiles = (...keys) => Promise.all(keys.filter(Boolean).map((k) => deleteDocument(k).catch(() => {})));
 
 // ---------------------------------------------------------------------------
-// Uploads. Small files (PDF and images, 4 MB) pass through here; recordings go straight to storage.
+// Uploads. Small files (PDF and images, 4 MB) pass through here; bigger ones (to 20 MB) and recordings go straight to storage.
 // ---------------------------------------------------------------------------
 const FOLDERS = { submissions: ['LEARNER'], homework: ['TEACHER', 'ADMIN'], resources: ['TEACHER', 'ADMIN'] };
 router.post('/uploads', upload.single('file'), h(async (req, res) => {
@@ -78,6 +78,18 @@ router.post('/uploads', upload.single('file'), h(async (req, res) => {
   if (!req.file) throw new v.HttpError(400, 'Please choose a file to upload.');
   const file = await uploadFile({ buffer: req.file.buffer, mimeType: req.file.mimetype, originalName: req.file.originalname, folder });
   res.status(201).json({ file });
+}));
+
+// A PDF or picture over 4 MB: an address to send it to, then a check of what arrived.
+router.post('/uploads/presign', h(async (req, res) => {
+  const folder = String(req.query.folder || '');
+  if (!FOLDERS[folder]?.includes(req.user.role)) throw new v.HttpError(403, 'Your account cannot upload here.');
+  res.status(201).json(await presignFileUpload({ ...(req.body || {}), folder }));
+}));
+router.post('/uploads/confirm', h(async (req, res) => {
+  const folder = String(req.body?.file?.docType || '').replace(/^pending:/, '');
+  if (!FOLDERS[folder]?.includes(req.user.role)) throw new v.HttpError(403, 'Your account cannot upload here.');
+  res.json({ file: await confirmFileUpload(req.body.file) });
 }));
 
 router.post('/uploads/recording', staff, h(async (req, res) => {
@@ -376,21 +388,55 @@ router.get('/marking', staff, h(async (req, res) => {
 // ---------------------------------------------------------------------------
 // Mock exams and practice quizzes.
 // ---------------------------------------------------------------------------
+// Questions are multiple choice (marked at once) or written (typed, with photos of working, marked by the teacher).
+// A question can carry a picture or PDF (a diagram). A "question paper" is one written question carrying the paper:
+// learners answer on paper and upload their answer sheets.
+// [{ type: 'choice', prompt, options, correct, marks, explain, file? } | { type: 'written', prompt, marks, answer, file?, paper? }]
+const QUESTION_FILE = ['homework', 'resources'];
+const isWritten = (x) => x?.type === 'written';
 function questions(raw) {
   if (!Array.isArray(raw) || !raw.length) throw new v.HttpError(400, 'Add at least one question.');
   if (raw.length > 100) throw new v.HttpError(400, 'A quiz can have up to 100 questions.');
+  const paper = raw.some((q) => q?.paper);
+  if (paper && raw.length !== 1) throw new v.HttpError(400, 'A question paper is set on its own, as the only question.');
   return raw.map((q, i) => {
     const prompt = String(q?.prompt || '').trim().slice(0, 2000);
+    const marks = Number(q?.marks) || 1;
+    const maxMarks = q?.paper ? 300 : 50;
+    // A file already stored on this question (editing a copy) is kept as it is; a new one must carry its upload signature.
+    const file = q?.file?.storageKey && !q.file.token ? pickFile(q.file) : (q?.file ? { ...takeFile(q.file, QUESTION_FILE, 'question file'), name: q.file.originalName } : null);
+    if (!prompt) throw new v.HttpError(400, q?.paper ? 'Write the instructions for the question paper.' : `Question ${i + 1} needs a question.`);
+    if (!Number.isInteger(marks) || marks < 1 || marks > maxMarks) throw new v.HttpError(400, q?.paper ? 'The question paper is out of 1 to 300 marks.' : `Question ${i + 1}: marks run from 1 to ${maxMarks}.`);
+    if (q?.paper && !file) throw new v.HttpError(400, 'Attach the question paper.');
+    if (isWritten(q)) {
+      return { type: 'written', prompt, marks, answer: String(q?.answer || '').trim().slice(0, 4000), ...(file ? { file } : {}), ...(q?.paper ? { paper: true } : {}) };
+    }
     const options = (Array.isArray(q?.options) ? q.options : []).map((o) => String(o || '').trim().slice(0, 500)).filter(Boolean);
     const correct = Number(q?.correct);
-    const marks = Number(q?.marks) || 1;
-    if (!prompt) throw new v.HttpError(400, `Question ${i + 1} needs a question.`);
     if (options.length < 2 || options.length > 6) throw new v.HttpError(400, `Question ${i + 1} needs 2 to 6 answers.`);
     if (!Number.isInteger(correct) || correct < 0 || correct >= options.length) throw new v.HttpError(400, `Choose the right answer for question ${i + 1}.`);
-    if (!Number.isInteger(marks) || marks < 1 || marks > 20) throw new v.HttpError(400, `Question ${i + 1}: marks run from 1 to 20.`);
-    return { prompt, options, correct, marks, explain: String(q?.explain || '').trim().slice(0, 2000) };
+    return { type: 'choice', prompt, options, correct, marks, explain: String(q?.explain || '').trim().slice(0, 2000), ...(file ? { file } : {}) };
   });
 }
+// A stored question file, as saved before: only its own fields.
+function pickFile(f) {
+  if (typeof f.storageKey !== 'string' || !QUESTION_FILE.some((d) => f.storageKey.startsWith(`edubridge/${d}/`))) throw new v.HttpError(400, 'Please attach the question file again.');
+  return { storageKey: f.storageKey, fileName: String(f.fileName || f.name || 'file').slice(0, 200), mimeType: String(f.mimeType || '').slice(0, 100), sizeBytes: Number(f.sizeBytes) || null, name: String(f.name || f.fileName || 'file').slice(0, 200) };
+}
+
+// A learner's answer: a choice index, or { text, files } for a written question. The teacher adds { awarded, comment }.
+const ANSWER_FILES = 10;
+function takeAnswer(x, raw) {
+  if (!isWritten(x)) return Number.isInteger(raw) && raw >= 0 && raw < x.options.length ? raw : null;
+  const text = typeof raw?.text === 'string' ? raw.text.trim().slice(0, 20000) : '';
+  const files = (Array.isArray(raw?.files) ? raw.files : []).slice(0, ANSWER_FILES).map((f) => takeFile(f, ['submissions'], 'answer sheet'));
+  return text || files.length ? { text, files } : null;
+}
+const autoScore = (qs, answers) => qs.reduce((n, x, i) => n + (!isWritten(x) && answers[i] === x.correct ? x.marks || 1 : 0), 0);
+const writtenScore = (qs, answers) => qs.reduce((n, x, i) => n + (isWritten(x) ? Number(answers[i]?.awarded) || 0 : 0), 0);
+// Handed in, but a written answer still waits for the teacher.
+const toMark = (qs, a) => Boolean(a?.finishedAt) && (qs || []).some((x, i) => isWritten(x) && a.answers?.[i] && !Number.isInteger(a.answers[i].awarded));
+const markedAttempt = (qs, a) => Boolean(a?.finishedAt) && !toMark(qs, a);
 
 function quizFields(req, { partial = false } = {}) {
   const b = req.body || {};
@@ -421,7 +467,17 @@ function quizState(q, now = new Date()) {
   if (q.closesAt && now > q.closesAt) return 'closed';
   return 'open';
 }
-const attemptView = (a) => a && ({ id: a.id, score: a.score, total: a.total, startedAt: a.startedAt, finishedAt: a.finishedAt, answers: a.finishedAt ? a.answers : undefined });
+// Answers come back without their storage keys: files open through /quizzes/:id/attempts/:attempt/files.
+const answerView = (ans) => (Array.isArray(ans) ? ans.map((x) => (x && typeof x === 'object' ? { ...x, files: (x.files || []).map((f) => ({ fileName: f.fileName, mimeType: f.mimeType, sizeBytes: f.sizeBytes })) } : x)) : ans);
+const attemptView = (a, qs = []) => a && ({ id: a.id, score: a.score, total: a.total, startedAt: a.startedAt, finishedAt: a.finishedAt, answers: a.finishedAt ? answerView(a.answers) : undefined, toMark: toMark(qs, a) });
+// What learners see of a question: no right answer or marking notes until they have finished; never a storage key.
+function questionView(x, reveal, staff) {
+  // Staff get the storage key back so editing or copying keeps the file.
+  const file = x.file ? { name: x.file.name || x.file.fileName, mimeType: x.file.mimeType, sizeBytes: x.file.sizeBytes, ...(staff ? { storageKey: x.file.storageKey, fileName: x.file.fileName } : {}) } : undefined;
+  const base = { type: x.type || 'choice', prompt: x.prompt, marks: x.marks, ...(x.paper ? { paper: true } : {}), ...(file ? { file } : {}) };
+  if (isWritten(x)) return { ...base, ...(reveal ? { answer: x.answer } : {}) };
+  return { ...base, options: x.options, ...(reveal ? { correct: x.correct, explain: x.explain } : {}) };
+}
 
 function quizView(q, user, { full = false, reveal = false, attempt, extra = {} } = {}) {
   const qs = q.questions || [];
@@ -429,8 +485,9 @@ function quizView(q, user, { full = false, reveal = false, attempt, extra = {} }
     id: q.id, title: q.title, subject: q.subject, syllabusCode: q.syllabusCode, phase: q.phase, kind: q.kind, durationMin: q.durationMin,
     opensAt: q.opensAt, closesAt: q.closesAt, state: quizState(q), count: qs.length, total: totalOf(qs), createdAt: q.createdAt,
     teacher: q.teacher, teacherId: q.teacherId, mine: owns(user, q),
-    ...(full ? { questions: qs.map((x) => (reveal ? x : { prompt: x.prompt, options: x.options, marks: x.marks })) } : {}),
-    ...(attempt !== undefined ? { attempt: attemptView(attempt) } : {}),
+    written: qs.some(isWritten), paper: qs.some((x) => x.paper),
+    ...(full ? { questions: qs.map((x) => questionView(x, reveal, live.isStaff(user))) } : {}),
+    ...(attempt !== undefined ? { attempt: attemptView(attempt, qs) } : {}),
     ...extra,
   };
 }
@@ -443,9 +500,12 @@ router.get('/quizzes', h(async (req, res) => {
   }
   if (u.role === 'PARENT') throw new v.HttpError(403, "Parents see results under each child's progress.");
   const where = u.role === 'TEACHER' && req.query.all !== '1' ? { teacherId: u.id } : {};
-  const list = await prisma.quiz.findMany({ where, include: { ...withTeacher, attempts: { where: { finishedAt: { not: null } }, select: { score: true, total: true } } }, orderBy: { createdAt: 'desc' }, take: 200 });
+  const list = await prisma.quiz.findMany({ where, include: { ...withTeacher, attempts: { where: { finishedAt: { not: null } }, select: { score: true, total: true, answers: true, finishedAt: true } } }, orderBy: { createdAt: 'desc' }, take: 200 });
   res.json({
-    quizzes: list.map((q) => quizView(q, u, { extra: { attempts: q.attempts.length, average: pct(q.attempts.reduce((n, a) => n + a.score, 0), q.attempts.reduce((n, a) => n + a.total, 0)) } })),
+    quizzes: list.map((q) => {
+      const marked = q.attempts.filter((a) => markedAttempt(q.questions, a));
+      return quizView(q, u, { extra: { attempts: q.attempts.length, toMark: q.attempts.length - marked.length, average: pct(marked.reduce((n, a) => n + a.score, 0), marked.reduce((n, a) => n + a.total, 0)) } });
+    }),
   });
 }));
 
@@ -515,9 +575,8 @@ router.post('/quizzes/:id/submit', requireRole('LEARNER'), h(async (req, res) =>
   if (a.finishedAt) throw new v.HttpError(409, 'You have already handed this in.');
   const raw = Array.isArray(req.body?.answers) ? req.body.answers : [];
   const qs = q.questions;
-  const answers = qs.map((_, i) => (Number.isInteger(raw[i]) ? raw[i] : null));
-  let score = 0;
-  qs.forEach((x, i) => { if (answers[i] === x.correct) score += x.marks || 1; });
+  const answers = qs.map((x, i) => takeAnswer(x, raw[i]));
+  const score = autoScore(qs, answers);
   const overtime = q.kind === 'MOCK' && Date.now() > a.startedAt.getTime() + (q.durationMin + 2) * 60000;
   const done = await prisma.quizAttempt.update({ where: key, data: { answers, score, total: totalOf(qs), finishedAt: new Date() } });
   res.json({ quiz: quizView(q, req.user, { full: true, reveal: true, attempt: done }), overtime });
@@ -526,14 +585,59 @@ router.post('/quizzes/:id/submit', requireRole('LEARNER'), h(async (req, res) =>
 router.get('/quizzes/:id/results', staff, h(async (req, res) => {
   const q = await loadQuiz(req);
   const attempts = await prisma.quizAttempt.findMany({ where: { quizId: q.id }, include: { learner: { select: { id: true, name: true, grade: true } } }, orderBy: { score: 'desc' } });
+  const qs = q.questions;
   const finished = attempts.filter((a) => a.finishedAt);
-  // How many got each question right: shows which topics need teaching again.
-  const perQuestion = q.questions.map((x, i) => ({ prompt: x.prompt, right: finished.filter((a) => a.answers?.[i] === x.correct).length }));
+  const marked = finished.filter((a) => markedAttempt(qs, a));
+  // How each question went: shows which topics need teaching again. Written questions: the average mark given.
+  const perQuestion = qs.map((x, i) => {
+    if (!isWritten(x)) return { prompt: x.prompt, right: finished.filter((a) => a.answers?.[i] === x.correct).length };
+    const given = finished.map((a) => a.answers?.[i]?.awarded).filter(Number.isInteger);
+    return { prompt: x.prompt, marked: given.length, average: given.length ? Math.round((given.reduce((n, g) => n + g, 0) / given.length) * 10) / 10 : null };
+  });
   res.json({
     quiz: quizView(q, req.user, { full: true, reveal: true }),
-    attempts: attempts.map((a) => ({ ...attemptView(a), learner: a.learner, percent: a.finishedAt ? pct(a.score, a.total) : null })),
-    perQuestion, finished: finished.length, average: pct(finished.reduce((n, a) => n + a.score, 0), finished.reduce((n, a) => n + a.total, 0)),
+    attempts: attempts.map((a) => ({ ...attemptView(a, qs), learner: a.learner, percent: markedAttempt(qs, a) ? pct(a.score, a.total) : null })),
+    perQuestion, finished: finished.length, toMark: finished.length - marked.length, average: pct(marked.reduce((n, a) => n + a.score, 0), marked.reduce((n, a) => n + a.total, 0)),
   });
+}));
+
+// The teacher marks the written answers of one attempt: { marks: { [question]: { awarded, comment } } }.
+router.patch('/quizzes/:id/attempts/:attempt/mark', staff, h(async (req, res) => {
+  const q = await loadQuiz(req, { manage: true });
+  const a = await prisma.quizAttempt.findFirst({ where: { id: Number(req.params.attempt), quizId: q.id } });
+  if (!a?.finishedAt) throw new v.HttpError(404, 'That learner has not handed this in.');
+  const qs = q.questions;
+  const marks = req.body?.marks && typeof req.body.marks === 'object' ? req.body.marks : {};
+  const answers = qs.map((x, i) => {
+    const cur = a.answers?.[i] ?? null;
+    if (!isWritten(x) || marks[i] === undefined) return cur;
+    const awarded = marks[i].awarded === '' || marks[i].awarded === null ? null : Number(marks[i].awarded);
+    if (awarded !== null && (!Number.isInteger(awarded) || awarded < 0 || awarded > x.marks)) throw new v.HttpError(400, `Question ${i + 1} is out of ${x.marks}.`);
+    const comment = String(marks[i].comment || '').trim().slice(0, 2000);
+    return { ...(cur || { text: '', files: [] }), awarded, comment };
+  });
+  const score = autoScore(qs, answers) + writtenScore(qs, answers);
+  const done = await prisma.quizAttempt.update({ where: { id: a.id }, data: { answers, score } });
+  res.json({ attempt: attemptView(done, qs) });
+}));
+
+// Files: a question's picture or paper (staff, or a learner who has started), and a learner's answer sheets
+// (staff, or that learner). Links last 10 minutes.
+router.get('/quizzes/:id/questions/:n/file', h(async (req, res) => {
+  const q = await loadQuiz(req);
+  const x = q.questions[Number(req.params.n)];
+  if (!x?.file) throw new v.HttpError(404, 'No file.');
+  if (req.user.role === 'PARENT') throw new v.HttpError(403, 'Not available.');
+  if (req.user.role === 'LEARNER' && !(await prisma.quizAttempt.findUnique({ where: { quizId_learnerId: { quizId: q.id, learnerId: req.user.id } } }))) throw new v.HttpError(403, 'Start it first: the paper opens when the clock starts.');
+  res.json(await signed(x.file.storageKey, x.file.name || x.file.fileName, req.query.download === '1'));
+}));
+router.get('/quizzes/:id/attempts/:attempt/files/:n/:f', h(async (req, res) => {
+  const q = await loadQuiz(req);
+  const a = await prisma.quizAttempt.findFirst({ where: { id: Number(req.params.attempt), quizId: q.id } });
+  if (!a || !(live.isStaff(req.user) || a.learnerId === req.user.id)) throw new v.HttpError(404, 'Not found.');
+  const file = a.answers?.[Number(req.params.n)]?.files?.[Number(req.params.f)];
+  if (!file) throw new v.HttpError(404, 'Not found.');
+  res.json(await signed(file.storageKey, file.fileName, req.query.download === '1'));
 }));
 
 // ---------------------------------------------------------------------------
@@ -572,7 +676,8 @@ function scoresFor(learner, assignments, quizzes, now = new Date()) {
   let tMax = 0;
   for (const q of quizzes) {
     const at = q.attempts.find((x) => x.learnerId === learner.id && x.finishedAt);
-    if (at) { tGot += at.score; tMax += at.total; cells[`q${q.id}`] = at.score; }
+    if (at && toMark(q.questions, at)) cells[`q${q.id}`] = 'to mark';
+    else if (at) { tGot += at.score; tMax += at.total; cells[`q${q.id}`] = at.score; }
   }
   const homework = pct(hwGot, hwMax);
   const tests = pct(tGot, tMax);
@@ -654,7 +759,11 @@ router.get('/progress', h(async (req, res) => {
       overdue: homework.filter((x) => x.state === 'overdue').length,
       items: homework.slice(0, 40),
     },
-    quizzes: finished.slice(0, 20).map((q) => ({ id: q.id, title: q.title, subject: q.subject, kind: q.kind, score: q.attempts[0].score, total: q.attempts[0].total, percent: pct(q.attempts[0].score, q.attempts[0].total), finishedAt: q.attempts[0].finishedAt })),
+    quizzes: finished.slice(0, 20).map((q) => {
+      const a = q.attempts[0];
+      const waiting = toMark(q.questions, a);
+      return { id: q.id, title: q.title, subject: q.subject, kind: q.kind, score: a.score, total: a.total, percent: waiting ? null : pct(a.score, a.total), toMark: waiting, finishedAt: a.finishedAt };
+    }),
     subjects: bySubject,
     feedback: homework.filter((x) => x.submission?.markedAt).sort((x, y) => new Date(y.submission.markedAt) - new Date(x.submission.markedAt)).slice(0, 8),
   });
@@ -665,3 +774,7 @@ module.exports.band = band;
 module.exports.weighted = weighted;
 module.exports.scoresFor = scoresFor;
 module.exports.homeworkState = homeworkState;
+module.exports.questions = questions;
+module.exports.takeAnswer = takeAnswer;
+module.exports.toMark = toMark;
+module.exports.autoScore = autoScore;

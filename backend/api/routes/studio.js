@@ -117,7 +117,7 @@ function view(l, user, extra = {}) {
     blocks, cards: l.cards || [], conceptMap: l.conceptMap && Object.keys(l.conceptMap).length ? l.conceptMap : null,
     worked: l.worked && Object.keys(l.worked).length ? l.worked : null, practice: l.practice || [], resourceIds: l.resourceIds || [],
     liveClassId: l.liveClassId, published: l.published, aiDrafted: l.aiDrafted, createdAt: l.createdAt, updatedAt: l.updatedAt,
-    plannedMinutes: totalMinutes(blocks), teacher: l.teacher, teacherId: l.teacherId, mine: owns(user, l), ...extra,
+    plannedMinutes: totalMinutes(blocks), teacher: l.teacher, teacherId: l.teacherId, mine: owns(user, l), tutor: ai.enabled(), ...extra,
   };
 }
 
@@ -127,7 +127,7 @@ function view(l, user, extra = {}) {
 router.get('/studio/options', h(async (req, res) => {
   res.json({ styles: Object.entries(STYLES).map(([id, s]) => ({ id, ...s })), formats: FORMATS, ai: staffAi(req.user) });
 }));
-const staffAi = (user) => (user.role === 'TEACHER' || user.role === 'ADMIN' ? { enabled: ai.enabled(), model: ai.enabled() ? ai.MODEL : null } : undefined);
+const staffAi = (user) => (user.role === 'TEACHER' || user.role === 'ADMIN' ? { enabled: ai.enabled(), name: ai.name(), model: ai.model() } : undefined);
 
 router.get('/studio/lessons', h(async (req, res) => {
   const u = req.user;
@@ -180,7 +180,7 @@ router.delete('/studio/lessons/:id', staff, h(async (req, res) => {
 }));
 
 // ---------------------------------------------------------------------------
-// Drafting: Claude when ANTHROPIC_API_KEY is set, otherwise templates built from the teacher's own outcomes.
+// Drafting: the AI (Claude or Gemini, see lib/ai.js) when a key is set, otherwise templates built from the teacher's own outcomes.
 // ---------------------------------------------------------------------------
 const Choice = z.object({ prompt: z.string(), options: z.array(z.string()), correct: z.number().int(), feedback: z.string() });
 const Block = z.object({ type: z.enum(['teach', 'play', 'check', 'mentor']), title: z.string(), minutes: z.number().int(), content: z.string(), check: Choice.nullable() });
@@ -328,6 +328,63 @@ router.post('/studio/copilot', staff, h(async (req, res) => {
   }
   const out = await ai.structured(`A teacher building this lesson asks: "${question}"\nAnswer in under 150 words, practical and specific to the lesson.\nLesson:\n${brief(req.body.lesson || {})}`, AnswerDraft, { maxTokens: 4000 });
   res.json({ source: 'ai', answer: str(out.answer, 2000) });
+}));
+
+// ---------------------------------------------------------------------------
+// The AI tutor: teaches a published lesson step by step and answers a learner's questions about it, by text (the
+// browser reads answers aloud and takes spoken questions). It works from the teacher's own lesson, stays on it, and
+// every question and answer is kept for the lesson's teacher to read; worrying messages are flagged for them.
+// ---------------------------------------------------------------------------
+const TUTOR_PER_HOUR = 60;
+const TutorReply = z.object({ answer: z.string(), concern: z.boolean() });
+const tutorSystem = (l, user) => `You are the AI tutor of Bethel House of God Academy (BHGA), a Christian online school in South Africa. You are helping ${user.role === 'LEARNER' ? 'a learner' : 'a teacher trying out the tutor'} in ${PATHWAYS[l.phase] || l.phase} with one lesson their teacher made: "${l.title}" (${l.subject}).
+How to help:
+- Teach from the lesson below. When asked to teach the lesson (or the next part), teach ONE part at a time in order: explain it simply with a short everyday example, then ask one short question to check understanding, and wait for the answer before moving on. Say which part you are on.
+- When the learner answers, say what is right, gently correct what is not, and explain why.
+- For the lesson's check and practice questions, give a hint first and let the learner try; explain the full answer only after they have tried or ask again.
+- Keep every reply under 120 words, warm, encouraging and in simple language for the learner's age. Use South African English; if the learner writes in French, reply in French. Write maths plainly (x^2, 3/4), without LaTeX.
+- Stay on this lesson and school learning. If asked about anything else, kindly steer back to the lesson.
+- You are an AI, not a person: say so if asked. Never ask for or keep personal details (full name, address, phone, passwords, photos).
+- If the learner says anything suggesting they are hurt, unsafe, being harmed or bullied, or very upset, reply with kindness, tell them to speak to a parent, a trusted adult or their teacher straight away (they can message their teacher on Edubridge), and set concern to true. Otherwise concern is false.
+- Respect the school's Christian ethos; keep any faith reference gentle and relevant.
+Answer with JSON: { "answer": your reply, "concern": true or false }.`;
+
+function lessonForTutor(l) {
+  return JSON.stringify({
+    title: l.title, subject: l.subject, outcomes: l.outcomes,
+    parts: (l.blocks || []).map((b, i) => ({ part: i + 1, kind: b.type, title: b.title, content: b.content, check: b.check ? { question: b.check.prompt, options: b.check.options, rightAnswer: b.check.options[b.check.correct], why: b.check.feedback } : undefined })),
+    flashCards: l.cards, conceptMap: l.conceptMap, workedExample: l.worked,
+    practice: (l.practice || []).map((p) => ({ question: p.prompt, options: p.options, rightAnswer: p.options[p.correct], why: p.explain })),
+  });
+}
+
+router.post('/studio/lessons/:id/tutor', h(async (req, res) => {
+  const l = await load(req);
+  if (!ai.enabled()) throw new v.HttpError(503, 'The AI tutor is not switched on for the school yet.');
+  if (req.user.role === 'PARENT') throw new v.HttpError(403, 'The AI tutor is for learners and teachers.');
+  if (!l.published && !owns(req.user, l)) throw new v.HttpError(404, 'Lesson not found.');
+  const question = v.text(req.body || {}, 'question', 'Question', { max: 1000 });
+  const since = new Date(Date.now() - 3600000);
+  if (await prisma.tutorMessage.count({ where: { userId: req.user.id, createdAt: { gte: since } } }) >= TUTOR_PER_HOUR) {
+    throw new v.HttpError(429, 'You have asked the tutor a lot this hour. Take a break and try again a little later.');
+  }
+  // The conversation so far, as the browser holds it: the last 12 turns.
+  const history = list(req.body?.history, 40).slice(-12)
+    .map((t) => `${t?.role === 'tutor' ? 'Tutor' : 'Learner'}: ${str(t?.text, 1500)}`).filter((t) => !t.endsWith(': ')).join('\n');
+  const out = await ai.structured(`The lesson (from the teacher):\n${lessonForTutor(l)}\n\n${history ? `The conversation so far:\n${history}\n\n` : ''}Learner: ${question}\n\nReply as the tutor.`, TutorReply, { system: tutorSystem(l, req.user), maxTokens: 2000, timeoutMs: 45000 });
+  const answer = str(out.answer, 3000) || 'Sorry, I could not answer that. Could you ask it another way?';
+  await prisma.tutorMessage.create({ data: { lessonId: l.id, userId: req.user.id, question, answer, flagged: Boolean(out.concern) } });
+  res.json({ answer, concern: Boolean(out.concern) });
+}));
+
+// The lesson's teacher (or an admin) reads what was asked, flagged messages first.
+router.get('/studio/lessons/:id/tutor', staff, h(async (req, res) => {
+  const l = await load(req, { manage: true });
+  const rows = await prisma.tutorMessage.findMany({
+    where: { lessonId: l.id }, include: { user: { select: { id: true, name: true, role: true, grade: true } } },
+    orderBy: [{ flagged: 'desc' }, { createdAt: 'desc' }], take: 300,
+  });
+  res.json({ messages: rows.map((m) => ({ id: m.id, question: m.question, answer: m.answer, flagged: m.flagged, createdAt: m.createdAt, user: m.user })) });
 }));
 
 // ---------------------------------------------------------------------------

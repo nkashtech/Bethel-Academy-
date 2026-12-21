@@ -1,7 +1,7 @@
 // How homework, quizzes and the gradebook add up. Run: npm test
 const test = require('node:test');
 const assert = require('node:assert');
-const { band, weighted, scoresFor, homeworkState } = require('../api/routes/learning');
+const { band, weighted, scoresFor, homeworkState, questions, takeAnswer, toMark, autoScore } = require('../api/routes/learning');
 
 const now = new Date('2026-12-14T10:00:00Z');
 const past = new Date('2026-12-10T15:00:00Z');
@@ -48,4 +48,37 @@ test('homework due before a learner joined is not held against them', () => {
   const s = scoresFor(late, [{ id: 2, dueAt: past, maxMarks: 20, submissions: [] }], [], now);
   assert.strictEqual(s.homework, null);
   assert.strictEqual(s.missing, 0);
+});
+
+test('quizzes mix multiple-choice and written questions', () => {
+  const qs = questions([
+    { prompt: '2 + 2?', options: ['3', '4', ''], correct: 1, marks: 2 },
+    { type: 'written', prompt: 'Solve 2x + 3 = 11, showing your working.', marks: 4, answer: 'x = 4' },
+  ]);
+  assert.deepStrictEqual(qs.map((x) => x.type), ['choice', 'written']);
+  assert.deepStrictEqual(qs[0].options, ['3', '4']);
+  assert.strictEqual(qs[1].answer, 'x = 4');
+  assert.throws(() => questions([{ type: 'written', prompt: 'Too many', marks: 51 }]), /1 to 50/);
+  assert.throws(() => questions([{ type: 'written', prompt: 'Paper', marks: 80, paper: true }]), /Attach the question paper/);
+  assert.throws(() => questions([{ type: 'written', prompt: 'Paper', marks: 80, paper: true, file: { storageKey: 'edubridge/submissions/x.pdf' } }]), /attach the question file again/i);
+  const paper = questions([{ type: 'written', prompt: 'Answer all questions.', marks: 120, paper: true, file: { storageKey: 'edubridge/homework/2026/p.pdf', fileName: 'p.pdf', mimeType: 'application/pdf', name: 'p.pdf' } }]);
+  assert.strictEqual(paper[0].paper, true);
+  assert.throws(() => questions([{ type: 'written', prompt: 'A', marks: 5, paper: true, file: { storageKey: 'edubridge/homework/a.pdf' } }, { prompt: 'B', options: ['1', '2'], correct: 0 }]), /on its own/);
+});
+
+test('written answers wait for the teacher before they count', () => {
+  const qs = questions([{ prompt: '2 + 2?', options: ['3', '4'], correct: 1, marks: 2 }, { type: 'written', prompt: 'Explain.', marks: 4 }]);
+  const answers = [takeAnswer(qs[0], 1), takeAnswer(qs[1], { text: '  because  ' })];
+  assert.deepStrictEqual(answers, [1, { text: 'because', files: [] }]);
+  assert.strictEqual(takeAnswer(qs[0], 7), null);
+  assert.strictEqual(takeAnswer(qs[1], { text: '   ' }), null);
+  assert.strictEqual(autoScore(qs, answers), 2);
+  const attempt = { learnerId: 1, score: 2, total: 6, finishedAt: now, answers };
+  assert.strictEqual(toMark(qs, attempt), true);
+  assert.deepStrictEqual(scoresFor(learner, [], [{ id: 3, questions: qs, attempts: [attempt] }], now).cells, { q3: 'to mark' });
+  const marked = { ...attempt, score: 5, answers: [1, { text: 'because', files: [], awarded: 3 }] };
+  assert.strictEqual(toMark(qs, marked), false);
+  assert.strictEqual(scoresFor(learner, [], [{ id: 3, questions: qs, attempts: [marked] }], now).tests, 83);
+  // A written question left blank needs no marking.
+  assert.strictEqual(toMark(qs, { ...attempt, answers: [1, null] }), false);
 });
