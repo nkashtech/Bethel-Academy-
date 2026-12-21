@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, GraduationCap } from 'lucide-react'
-import { pathways, photos } from '../content/site'
+import { pathways } from '../content/site'
 import { CtaBand, PageHero, Reveal } from '../components/ui'
 
 const streamIcons = { Sciences: 'bg-royal text-white', Commercials: 'bg-gold text-royal-night', 'Humanities & IT': 'bg-royal-night text-white' }
@@ -9,7 +9,7 @@ export default function Academics() {
   const igcse = pathways[3]
   return (
     <>
-      <PageHero eyebrow="Academics & Curriculum" title="Academic Programs & Subject Streams (Grades R – 10)" subtitle="Cambridge-Aligned Instruction from Early Learning to IGCSE Foundation" crumb="Academics & Programs" photo={photos.girlStudy}>
+      <PageHero eyebrow="Academics & Curriculum" title="Academic Programs & Subject Streams (Grades R – 10)" subtitle="Cambridge-Aligned Instruction from Early Learning to IGCSE Foundation" crumb="Academics & Programs">
         <div className="mt-8 flex flex-wrap gap-2">
           {pathways.map((p) => (
             <a key={p.id} href={`#${p.id}`} className="rounded-full border border-white/25 px-4 py-2 text-[13px] font-semibold text-white/90 transition hover:border-gold hover:bg-gold hover:text-royal-night">{p.short}</a>
@@ -20,13 +20,7 @@ export default function Academics() {
       <div className="py-12 sm:py-20">
         {pathways.slice(0, 3).map((p, i) => (
           <section key={p.id} id={p.id} className="wrap py-10">
-            <Reveal from={i % 2 ? 'right' : 'left'} className={`grid items-center gap-10 lg:grid-cols-2 ${i % 2 ? 'lg:[&>*:first-child]:order-2' : ''}`}>
-              <div className="relative">
-                <Reveal from="clip" className={`overflow-hidden rounded-[2.5rem] ${i % 2 ? 'bg-gold' : 'bg-royal'}`}>
-                  <img src={photos[p.photo]} alt="" loading="lazy" className="h-[340px] w-full object-cover sm:h-[420px]" />
-                </Reveal>
-                <span className="absolute -bottom-5 left-6 rounded-2xl bg-surface px-5 py-3 font-serif text-xl font-bold text-royal-ink shadow-pop">{p.grades}</span>
-              </div>
+            <Reveal from={i % 2 ? 'right' : 'left'} className="max-w-4xl">
               <div>
                 <p className="eyebrow"><span className="h-px w-6 bg-current" />{p.stage || 'Pathway'} · {p.fee}/month</p>
                 <h2 className="h-section mt-3">{p.phase}</h2>
