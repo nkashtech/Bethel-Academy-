@@ -1,3 +1,5 @@
+// MySQL only, kept for the record: it ran once (December 2026) on the old MySQL database, whose earlier-form tables
+// were not carried over to Postgres. See "Moving from MySQL" in the README.
 // Brings applications from the earlier registration form (November 2026) into the full application record.
 //
 // That form kept its answers as JSON in Application.details and its files as blobs in RegistrationDocument; neither
@@ -5,8 +7,8 @@
 // columns (only where they are still empty) and moves each stored file to R2 as an ApplicationDocument. Nothing is
 // deleted. Safe to run again: done applications and files are skipped.
 //
-//   node scripts/import-earlier-applications.js           shows what it would do
-//   node scripts/import-earlier-applications.js --apply   does it
+
+
 require('dotenv').config();
 const prisma = require('../lib/prisma');
 const { putObject, sanitizeFilename } = require('../lib/storage');

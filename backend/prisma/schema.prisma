@@ -4,9 +4,12 @@ generator client {
   provider = "prisma-client-js"
 }
 
+// Postgres on Supabase. DATABASE_URL is the pooled address the app uses (port 6543, ?pgbouncer=true);
+// DIRECT_URL is the direct one (port 5432) that migrations need.
 datasource db {
-  provider = "mysql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 enum SubmissionStatus {
@@ -279,7 +282,7 @@ model LiveSignal {
   fromId      Int
   toId        Int
   kind        String   @db.VarChar(10)
-  payload     String   @db.MediumText
+  payload     String   @db.Text
   createdAt   DateTime @default(now())
 
   @@index([liveClassId, toId, id])

@@ -1,15 +1,15 @@
-# Website + MySQL on one server. Put an HTTPS proxy (Caddy, Nginx) in front of port 3021.
+# Website + Postgres on one server. Put an HTTPS proxy (Caddy, Nginx) in front of port 3021.
 services:
   db:
-    image: mysql:8.4
+    image: postgres:17
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: bhga_web
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: bhga_web
     volumes:
-      - mysql:/var/lib/mysql
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-p${MYSQL_ROOT_PASSWORD}"]
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "bhga_web"]
       interval: 10s
       retries: 10
   app:
@@ -17,11 +17,12 @@ services:
     restart: unless-stopped
     env_file: .env.production
     environment:
-      DATABASE_URL: mysql://root:${MYSQL_ROOT_PASSWORD}@db:3306/bhga_web
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/bhga_web
+      DIRECT_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/bhga_web
     ports:
       - "3021:3021"
     depends_on:
       db:
         condition: service_healthy
 volumes:
-  mysql:
+  pgdata:
