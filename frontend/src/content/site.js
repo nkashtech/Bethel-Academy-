@@ -34,7 +34,7 @@ export const disclaimer =
 const u = (id, w = 640, h = 900) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&h=${h}&q=70`
 export const photos = {
   girlWriting: u('photo-1758525861793-f278aacf6bb5'),
-  boyHeadphones: u('photo-1698096799048-545d7c047e71'),
+  boyBackpack: u('photo-1747936536833-d397b9768541'),
   girlReading: u('photo-1757480953536-9024ce4798c8'),
   teenGirl: u('photo-1744973055670-e8ebb6261541'),
   boyTie: u('photo-1698992939360-7a413b5419ce'),

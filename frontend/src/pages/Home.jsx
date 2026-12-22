@@ -38,7 +38,7 @@ function HeroCollage() {
 
       <div data-depth="18" className={`${col} left-[2%] top-[14%] w-[30%]`}>
         <div className={`${pill} h-56 animate-fade-up bg-gold [animation-delay:200ms] sm:h-72`}><img src={photos.girlWriting} alt="Learner writing in her notebook" className={img} /></div>
-        <div className={`${pill} h-32 animate-fade-up bg-royal [animation-delay:450ms] sm:h-40`}><img src={photos.boyHeadphones} alt="Young learner wearing headphones" className={img} /></div>
+        <div className={`${pill} h-32 animate-fade-up bg-royal [animation-delay:450ms] sm:h-40`}><img src={photos.boyBackpack} alt="Smiling learner in a school blazer with his backpack" className={img} /></div>
       </div>
       <div data-depth="-12" className={`${col} left-[35%] top-0 w-[30%]`}>
         <div className="grid h-40 animate-fade-up place-items-center rounded-full border-4 border-gold/70 bg-paper shadow-glow sm:h-48">
