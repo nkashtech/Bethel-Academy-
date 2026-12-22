@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDown, ArrowRight } from 'lucide-react'
-import { home, photos } from '../content/site'
+import { ArrowDown, ArrowRight, Award, BookOpen, DoorOpen, Sprout } from 'lucide-react'
+import { home } from '../content/site'
 import { Crest, GoldFlakes } from './ui'
 import { smoothTo } from './Effects'
 import { useIsDark } from './theme'
 
 // One chapter per step of the "4 simple steps" from the brief.
 const CHAPTERS = [
-  { word: 'Begin', tag: 'Beginning', photo: 'girlLaptop', dark: true },
-  { word: 'Learn', tag: 'Learning', photo: 'girlsTablet', dark: false },
-  { word: 'Grow', tag: 'Growing', photo: 'boysBackpacks', dark: true },
-  { word: 'Prepare', tag: 'Preparation', photo: 'boyWriting', dark: false },
+  { word: 'Begin', tag: 'Beginning', Icon: DoorOpen, dark: true },
+  { word: 'Learn', tag: 'Learning', Icon: BookOpen, dark: false },
+  { word: 'Grow', tag: 'Growing', Icon: Sprout, dark: true },
+  { word: 'Prepare', tag: 'Preparation', Icon: Award, dark: false },
 ].map((c, i) => ({ ...c, ...home.steps[i] }))
 
 // A word split into letters that rise out of a mask when its chapter arrives.
@@ -36,6 +36,19 @@ function BigWord({ text, on, outline }) {
   )
 }
 
+// What stands in the arch: the school's stripes, a halo of rings and the step's icon. Royal and gold take turns.
+function ChapterArt({ Icon, on, royal }) {
+  const ring = royal ? 'border-white/20' : 'border-[#14304A]/20'
+  return (
+    <div className={`relative grid h-full w-full place-items-center transition-transform duration-[1600ms] ease-premium ${royal ? 'bg-gradient-to-b from-[#3B729F] to-[#14304A]' : 'bg-gradient-to-b from-[#F0D594] to-[#C2933B]'}`} style={{ transform: on ? 'scale(1)' : 'scale(1.18)' }} aria-hidden="true">
+      <div className="stripes absolute inset-0 [--stripe:0.16]" />
+      <div className={`absolute aspect-square w-[118%] rounded-full border ${ring}`} />
+      <div className={`absolute aspect-square w-[86%] rounded-full border border-dashed ${ring}`} />
+      <span className={`relative grid aspect-square w-[46%] place-items-center rounded-full shadow-pop ${royal ? 'bg-[#D4A853] text-[#0F2438]' : 'bg-[#14304A] text-[#F0D594]'}`}><Icon className="h-1/2 w-1/2" strokeWidth={1.4} /></span>
+    </div>
+  )
+}
+
 // Short screens (a laptop zoomed to 200%, a phone held sideways) cannot fit the pinned story: show the steps as a list.
 const SHORT = '(max-height: 620px)'
 function useShort() {
@@ -56,7 +69,7 @@ function StepList() {
         <ol className="grid gap-5 sm:grid-cols-2">
           {CHAPTERS.map((ch, i) => (
             <li key={ch.word} className="flex gap-4 rounded-3xl border border-gold/40 bg-surface p-5 shadow-soft">
-              <img src={photos[ch.photo]} alt="" className="h-24 w-20 shrink-0 rounded-t-full rounded-b-2xl object-cover" />
+              <span className="grid h-24 w-20 shrink-0 place-items-center rounded-t-full rounded-b-2xl bg-royal text-gold" aria-hidden="true"><ch.Icon size={30} strokeWidth={1.6} /></span>
               <div className="min-w-0">
                 <p className="text-[12px] font-semibold uppercase tracking-[0.2em] text-gold-deep">Step {i + 1}</p>
                 <h3 className="mt-1 font-serif text-2xl font-semibold leading-tight">{ch.title}</h3>
@@ -71,7 +84,7 @@ function StepList() {
   )
 }
 
-// Pinned, full-screen scroll story: the giant word sits behind the photo and runs on over it as an outline.
+// Pinned, full-screen scroll story: the giant word sits behind the arch and runs on over it as an outline.
 export default function Story() {
   const short = useShort()
   return short ? <StepList /> : <PinnedStory />
@@ -136,7 +149,7 @@ function PinnedStory() {
           <span className="tabular-nums opacity-60">{String(active + 1).padStart(2, '0')} / {String(CHAPTERS.length).padStart(2, '0')}</span>
         </div>
 
-        {/* Stage: solid word behind, photo, outline word in front */}
+        {/* Stage: solid word behind, arch, outline word in front */}
         <div className="relative z-[2] flex flex-1 items-center justify-center">
           <div className="pointer-events-none absolute inset-x-0 top-1/2 h-[0.82em] -translate-y-1/2 font-serif font-bold" style={{ fontSize: fit(c.word) }}>
             {CHAPTERS.map((ch, i) => (
@@ -156,8 +169,7 @@ function PinnedStory() {
                 className="absolute inset-0 overflow-hidden rounded-t-full rounded-b-[2.5rem] border-4 border-gold/70 shadow-pop transition-[clip-path,opacity] duration-[1100ms] ease-premium"
                 style={{ clipPath: i === active ? 'inset(0 0 0 0 round 999px 999px 40px 40px)' : i < active ? 'inset(0 0 100% 0 round 999px 999px 40px 40px)' : 'inset(100% 0 0 0 round 999px 999px 40px 40px)' }}
               >
-                <img src={photos[ch.photo]} alt="" className="h-full w-full object-cover transition-transform duration-[1600ms] ease-premium" style={{ transform: i === active ? 'scale(1)' : 'scale(1.18)' }} />
-                <div className="absolute inset-0 bg-gradient-to-t from-royal-night/50 to-transparent" />
+                <ChapterArt Icon={ch.Icon} on={i === active} royal={ch.dark} />
               </div>
             ))}
             <div className="absolute -bottom-7 left-1/2 grid h-16 w-16 -translate-x-1/2 place-items-center rounded-full bg-paper shadow-glow ring-4 ring-gold/40">
@@ -167,7 +179,7 @@ function PinnedStory() {
 
           <div className="pointer-events-none absolute inset-x-0 top-1/2 z-[3] h-[0.82em] -translate-y-1/2 font-serif font-bold" style={{ fontSize: fit(c.word) }}>
             {CHAPTERS.map((ch, i) => (
-              <div key={ch.word} className="absolute inset-0" style={{ '--stroke': dark ? 'rgb(232 197 125 / 0.95)' : 'rgb(var(--royal-text) / 0.85)' }}>
+              <div key={ch.word} className="absolute inset-0" style={{ '--stroke': ch.dark ? 'rgb(232 197 125 / 0.95)' : isDark ? 'rgb(20 48 74 / 0.9)' : 'rgb(var(--royal-text) / 0.85)' }}>
                 <BigWord text={ch.word} on={i === active} outline />
               </div>
             ))}

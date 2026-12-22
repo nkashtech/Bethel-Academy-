@@ -37,21 +37,21 @@ function HeroCollage() {
       <div className="absolute left-1/2 top-1/2 h-[78%] w-[78%] -translate-x-1/2 -translate-y-1/2 animate-spin-slow rounded-full border border-dashed border-gold/40" />
 
       <div data-depth="18" className={`${col} left-[2%] top-[14%] w-[30%]`}>
-        <div className={`${pill} h-56 animate-fade-up bg-gold [animation-delay:200ms] sm:h-72`}><img src={photos.girlLaptop} alt="Learner smiling at her laptop" className={img} /></div>
-        <div className={`${pill} h-32 animate-fade-up bg-royal [animation-delay:450ms] sm:h-40`}><img src={photos.boyUniform} alt="" className={img} /></div>
+        <div className={`${pill} h-56 animate-fade-up bg-gold [animation-delay:200ms] sm:h-72`}><img src={photos.girlWriting} alt="Learner writing in her notebook" className={img} /></div>
+        <div className={`${pill} h-32 animate-fade-up bg-royal [animation-delay:450ms] sm:h-40`}><img src={photos.boyHeadphones} alt="Young learner wearing headphones" className={img} /></div>
       </div>
       <div data-depth="-12" className={`${col} left-[35%] top-0 w-[30%]`}>
         <div className="grid h-40 animate-fade-up place-items-center rounded-full border-4 border-gold/70 bg-paper shadow-glow sm:h-48">
           <Crest className="w-[70%]" />
         </div>
-        <div className={`${pill} h-60 animate-fade-up bg-gold-soft [animation-delay:300ms] sm:h-72`}><img src={photos.girlsTablet} alt="Two learners working on a tablet" className={img} /></div>
+        <div className={`${pill} h-60 animate-fade-up bg-gold-soft [animation-delay:300ms] sm:h-72`}><img src={photos.girlReading} alt="Learner in school uniform reading her notes" className={img} /></div>
       </div>
       <div data-depth="26" className={`${col} left-[68%] top-[9%] w-[30%]`}>
-        <div className={`${pill} h-44 animate-fade-up bg-royal-soft [animation-delay:350ms] sm:h-56`}><img src={photos.teenGirl} alt="" className={img} /></div>
-        <div className={`${pill} h-52 animate-fade-up bg-gold [animation-delay:550ms] sm:h-64`}><img src={photos.graduateKid} alt="Young graduate in cap and gown" className={img} /></div>
+        <div className={`${pill} h-44 animate-fade-up bg-royal-soft [animation-delay:350ms] sm:h-56`}><img src={photos.teenGirl} alt="Smiling teenage learner" className={img} /></div>
+        <div className={`${pill} h-52 animate-fade-up bg-gold [animation-delay:550ms] sm:h-64`}><img src={photos.boyTie} alt="Young learner in a shirt and tie outside school" className={img} /></div>
       </div>
 
-      <div data-depth="40" className="absolute -left-2 bottom-10 transition-transform duration-700 ease-out sm:-left-10">
+      <div data-depth="40" className="absolute -bottom-16 left-[18%] transition-transform duration-700 ease-out sm:-bottom-3 sm:left-[33%]">
         <div className="flex animate-drift items-center gap-3 rounded-2xl border border-line bg-surface/90 p-3 pr-5 shadow-pop backdrop-blur-xl">
           <span className="grid h-11 w-11 place-items-center rounded-xl bg-royal text-gold"><MonitorPlay size={22} /></span>
           <span className="leading-tight">
