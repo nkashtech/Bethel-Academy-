@@ -29,19 +29,15 @@ export const nav = [
 export const disclaimer =
   'Bethel House of God Academy (BHGA) is an independent online learning platform and tuition provider. We provide curriculum alignment, virtual instruction, and academic support for the Cambridge International syllabus. Bethel House of God Academy is not an accredited Cambridge International School and does not directly award examination board certificates. Students complete their tuition online with us and register as Private Candidates at accredited open Cambridge examination centres (such as British Council South Africa or approved local open centres) to sit their final external board examinations.'
 
-// Free Unsplash photos used as placeholders until the school has its own. Swap the ids for your own files in /public.
+// Free Unsplash photos for the home page (the only page with photos), placeholders until the school has its own. Swap
+// the ids for your own files in /public, and keep a mix of children: the school is for every family.
 const u = (id, w = 640, h = 900) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&h=${h}&q=70`
 export const photos = {
-  girlLaptop: u('photo-1758525861793-f278aacf6bb5'),
-  girlStudy: u('photo-1758525861725-e0fcc0c1301c'),
-  boysBackpacks: u('photo-1548102245-c79dbcfa9f92'),
-  boyUniform: u('photo-1773238582974-9c0aea55e842'),
-  girlSmile: u('photo-1617056239820-8ce90ba48193'),
-  girlsTablet: u('photo-1744973149455-adf9278070da'),
+  girlWriting: u('photo-1758525861793-f278aacf6bb5'),
+  boyHeadphones: u('photo-1698096799048-545d7c047e71'),
+  girlReading: u('photo-1757480953536-9024ce4798c8'),
   teenGirl: u('photo-1744973055670-e8ebb6261541'),
-  graduates: u('photo-1594750852563-5ed8e0421d40', 1200, 900),
-  graduateKid: u('photo-1627679673481-470c02807cc0'),
-  boyWriting: u('photo-1529390079861-591de354faf5'),
+  boyTie: u('photo-1698992939360-7a413b5419ce'),
   studentReading: u('photo-1769000066260-f990ccd0ec80'),
 }
 
@@ -69,7 +65,7 @@ export const home = {
 // One list drives the home cards, the fee table, the academics page and the application form.
 export const pathways = [
   {
-    id: 'foundation', grades: 'Grade R – Grade 3', short: 'Grade R – 3', phase: 'Foundation Phase', fee: 'R2,800', photo: 'boysBackpacks',
+    id: 'foundation', grades: 'Grade R – Grade 3', short: 'Grade R – 3', phase: 'Foundation Phase', fee: 'R2,800',
     summary: 'Building strong foundational literacy, numeracy, and core inquiry in a supportive, engaging digital classroom.',
     intro: 'Our early learning program provides a structured, gentle introduction to online education, focusing on reading confidence, numerical comprehension, and creative curiosity.',
     lists: [
@@ -78,7 +74,7 @@ export const pathways = [
     format: { label: 'Learning Format', text: 'Live daily virtual classes, guided interactive exercises, and teacher-assessed unit reviews.' },
   },
   {
-    id: 'intermediate', grades: 'Grade 4 – Grade 6', short: 'Grade 4 – 6', phase: 'Intermediate Phase', stage: 'Primary Stage', fee: 'R3,000', photo: 'girlStudy',
+    id: 'intermediate', grades: 'Grade 4 – Grade 6', short: 'Grade 4 – 6', phase: 'Intermediate Phase', stage: 'Primary Stage', fee: 'R3,000',
     summary: 'Consolidating core concepts in English, Mathematics, Science, and Humanities to prepare learners for upper primary benchmarks.',
     intro: 'During the primary years, learners transition from basic literacy to conceptual understanding across core subjects.',
     lists: [
@@ -87,7 +83,7 @@ export const pathways = [
     format: { label: 'Learning Format', text: 'Structured weekly schedules on the Edubridge platform, live teacher instruction, and diagnostic unit checks.' },
   },
   {
-    id: 'lower-secondary', grades: 'Grade 7 – Grade 9', short: 'Grade 7 – 9', phase: 'Lower Secondary Phase', fee: 'R3,300', photo: 'boyWriting',
+    id: 'lower-secondary', grades: 'Grade 7 – Grade 9', short: 'Grade 7 – 9', phase: 'Lower Secondary Phase', fee: 'R3,300',
     summary: 'Developing advanced analytical skills across languages, mathematics, sciences, and electives as learners transition into high school.',
     intro: 'This stage bridges primary education with high school specialization, building analytical reasoning, scientific inquiry, and structured essay-writing skills.',
     lists: [
@@ -96,7 +92,7 @@ export const pathways = [
     format: { label: 'Goal', text: 'Building academic confidence and subject readiness for IGCSE selection.' },
   },
   {
-    id: 'igcse', grades: 'Grade 10', short: 'IGCSE Grade 10', phase: 'IGCSE Phase', stage: 'IGCSE Foundation Year / Upper Secondary', feeLabel: 'IGCSE (Grade 10)', feePhase: 'IGCSE Year 1 (Up to 8 Subjects)', formPhase: 'Senior Phase Year 1', fee: 'R3,900', photo: 'teenGirl',
+    id: 'igcse', grades: 'Grade 10', short: 'IGCSE Grade 10', phase: 'IGCSE Phase', stage: 'IGCSE Foundation Year / Upper Secondary', feeLabel: 'IGCSE (Grade 10)', feePhase: 'IGCSE Year 1 (Up to 8 Subjects)', formPhase: 'Senior Phase Year 1', fee: 'R3,900',
     summary: 'Comprehensive Year-1 tuition covering core compulsory subjects and specialized streams (Sciences, Commercials, Humanities) to prepare learners for IGCSE board examinations in Grade 11.',
     intro: 'Grade 10 marks Year 1 of the 2-year Cambridge IGCSE linear course. At BHGA, Grade 10 learners cover core syllabus theory across their selected subject package to prepare for board exams written at the end of Grade 11.',
     lists: [
