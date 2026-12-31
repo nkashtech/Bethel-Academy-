@@ -3,7 +3,7 @@ const prisma = require('../../lib/prisma');
 const { PATHWAYS, GRADES } = require('../../lib/options');
 const a = require('../../lib/auth');
 const live = require('../../lib/live');
-const { invite, unusablePassword, joinState } = require('../../lib/invite');
+const { invite, unusablePassword, joinState, parentAccount, createParent, tellParent } = require('../../lib/invite');
 const v = require('../middleware/validation');
 
 // Admin: the people directory. Admins add teachers and other admins here (they cannot self-register),
@@ -54,12 +54,16 @@ router.post('/people', a.requireRole('ADMIN'), a.h(async (req, res) => {
   if (await prisma.user.findUnique({ where: { email } })) throw new v.HttpError(409, 'Someone already has an account with this email.');
   // No password: email an invitation to choose one (the usual way). A password: the admin shares it themselves.
   const withPassword = typeof b.password === 'string' && b.password !== '';
-  const user = await prisma.user.create({
-    // Staff accept the code of conduct as part of their contract; families accept it themselves on first join.
-    data: { role, email, ...profile(b, role), passwordHash: withPassword ? await a.hashPassword(a.password(b)) : await unusablePassword(), conductAcceptedAt: role === 'TEACHER' || role === 'ADMIN' ? new Date() : null },
+  // Staff accept the code of conduct as part of their contract; families accept it themselves on first join.
+  const data = { role, email, ...profile(b, role), passwordHash: withPassword ? await a.hashPassword(a.password(b)) : await unusablePassword(), conductAcceptedAt: role === 'TEACHER' || role === 'ADMIN' ? new Date() : null };
+  const parentName = v.text(b, 'parentName', "Parent's name", { max: 120, required: false });
+  const [user, parent] = await prisma.$transaction(async (tx) => {
+    const found = data.guardianEmail ? await parentAccount(data.guardianEmail, email, tx) : null;
+    const u = await tx.user.create({ data });
+    return [u, data.guardianEmail ? found || await createParent(tx, u, parentName) : null];
   });
-  const sent = withPassword ? null : await invite(user);
-  res.status(201).json({ person: listView(await prisma.user.findUnique({ where: { id: user.id } })), invite: sent });
+  const [sent, parentSent] = await Promise.all([withPassword ? null : invite(user), parent ? tellParent(parent, user) : null]);
+  res.status(201).json({ person: listView(await prisma.user.findUnique({ where: { id: user.id } })), invite: sent, parent: parentSent });
 }));
 
 // A fresh invitation (the last one expired, or the email never arrived). Also how an admin resets someone's password.
@@ -69,6 +73,15 @@ router.post('/people/:id/invite', a.requireRole('ADMIN'), a.h(async (req, res) =
   if (!user.active) throw new v.HttpError(400, 'Switch the account on first.');
   const sent = await invite(user);
   res.json({ invite: sent, person: listView(await prisma.user.findUnique({ where: { id: user.id } })) });
+}));
+
+// Tells a learner's parent about the link (again): for learners added before parents were emailed, or a lost email.
+router.post('/people/:id/parent', a.requireRole('ADMIN'), a.h(async (req, res) => {
+  const learner = await prisma.user.findUnique({ where: { id: Number(req.params.id) || 0 } });
+  if (!learner || learner.role !== 'LEARNER') throw new v.HttpError(404, 'Learner not found.');
+  if (!learner.guardianEmail) throw new v.HttpError(400, "Add the parent's email first.");
+  const parent = await parentAccount(learner.guardianEmail, learner.email) || await createParent(prisma, learner);
+  res.json({ parent: await tellParent(parent, learner) });
 }));
 
 // Everything about one person, for the admin's profile view.
@@ -120,8 +133,14 @@ router.patch('/people/:id', a.requireRole('ADMIN'), a.h(async (req, res) => {
     if (!data.active) data.tokenVersion = { increment: 1 };
   }
   if (b.password) Object.assign(data, { passwordHash: await a.hashPassword(a.password(b)), tokenVersion: { increment: 1 } });
-  const updated = await prisma.user.update({ where: { id: user.id }, data });
-  res.json({ person: listView(updated) });
+  // A new parent's email: that parent is told, and gets an account if they have none.
+  const linking = data.guardianEmail && data.guardianEmail !== user.guardianEmail?.toLowerCase();
+  const [updated, parent] = await prisma.$transaction(async (tx) => {
+    const found = linking ? await parentAccount(data.guardianEmail, user.email, tx) : null;
+    const u = await tx.user.update({ where: { id: user.id }, data });
+    return [u, linking ? found || await createParent(tx, u) : null];
+  });
+  res.json({ person: listView(updated), parent: parent ? await tellParent(parent, updated) : null });
 }));
 
 module.exports = router;

@@ -4,6 +4,7 @@ const prisma = require('../../lib/prisma');
 const { PATHWAYS, GRADES } = require('../../lib/options');
 const { layout, deliver, esc, site } = require('../../lib/email');
 const a = require('../../lib/auth');
+const { tellNamedParent } = require('../../lib/invite');
 const v = require('../middleware/validation');
 
 const router = express.Router();
@@ -34,6 +35,8 @@ router.post('/register', a.h(async (req, res) => {
   }
   if (await prisma.user.findUnique({ where: { email: data.email } })) throw new v.HttpError(409, 'An account with this email already exists. Sign in instead.');
   const user = await prisma.user.create({ data });
+  // The account exists now, so a problem telling the parent must not look like a failed registration.
+  if (role === 'LEARNER') await tellNamedParent(user).catch((err) => console.error('[email]', err.message));
   res.status(201).json({ token: a.signToken(user), user: a.userView(user) });
 }));
 

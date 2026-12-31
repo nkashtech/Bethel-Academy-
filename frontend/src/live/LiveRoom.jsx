@@ -24,7 +24,7 @@ function StreamVideo({ stream, className = '', mirror }) {
 }
 
 // Sound plays from its own element, which browsers keep playing when there is no picture.
-function StreamAudio({ stream, onBlocked }) {
+function StreamAudio({ stream, onBlocked, muted = false }) {
   const ref = useRef(null)
   const tracks = stream?.getAudioTracks().length || 0
   useEffect(() => {
@@ -33,6 +33,7 @@ function StreamAudio({ stream, onBlocked }) {
     if (el.srcObject !== stream) el.srcObject = stream
     el.play().catch(() => onBlocked?.())
   }, [stream, tracks]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ref.current) ref.current.muted = muted }, [muted])
   return <audio ref={ref} autoPlay data-live-audio />
 }
 
@@ -115,12 +116,24 @@ function People({ room, host, L }) {
   const hands = people.filter((p) => p.handRaisedAt).sort((a, b) => new Date(a.handRaisedAt) - new Date(b.handRaisedAt))
   const act = (p, body) => room.post(`/people/${p.userId}`, body).catch((err) => toast.error(portalError(err)))
   const state = (p) => room.peers.get(p.userId)?.state
+  // One button that switches between the two. When only some can speak, both are offered.
+  const learners = people.filter((p) => p.role === 'learner')
+  const speaking = learners.filter((p) => p.canSpeak).length
+  const [switching, setSwitching] = useState(false)
+  const setAll = async (on) => {
+    setSwitching(true)
+    try {
+      await room.setAllSpeaking(on)
+      toast.success(on ? L('All learners can speak now. Each one turns on their own mic.', 'Tous les élèves peuvent parler. Chacun active son micro.') : L('All learners are muted.', 'Tous les micros sont coupés.'))
+    } catch (err) { toast.error(portalError(err)) } finally { setSwitching(false) }
+  }
   return (
     <div className="h-full overflow-y-auto px-4 py-3">
       {host && (
         <div className="mb-3 flex flex-wrap gap-2">
-          <button className="rounded-full bg-white/10 px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-white/20" onClick={() => room.post('/hands/lower')}>{L('Lower all hands', 'Baisser les mains')}</button>
-          <button className="rounded-full bg-white/10 px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-white/20" onClick={() => room.post('/mute-all')}>{L('Mute all learners', 'Couper tous les micros')}</button>
+          <button className="rounded-full bg-white/10 px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-white/20" onClick={() => room.post('/hands/lower').catch((err) => toast.error(portalError(err)))}>{L('Lower all hands', 'Baisser les mains')}</button>
+          {speaking > 0 && <button className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-white/20 disabled:opacity-40" disabled={switching} onClick={() => setAll(false)}><MicOff size={13} />{L('Mute all', 'Couper tous les micros')}</button>}
+          {speaking < learners.length || !learners.length ? <button className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-white/20 disabled:opacity-40" disabled={switching || !learners.length} onClick={() => setAll(true)}><Mic size={13} />{L('Unmute all', 'Donner la parole à tous')}</button> : null}
         </div>
       )}
       <p className="text-[11px] font-bold uppercase tracking-wider text-gold-bright">{L('Raised hands', 'Mains levées')} ({hands.length})</p>
@@ -481,7 +494,8 @@ function Classroom({ room, host, me, captionsOn, L, lang, navigate }) {
               )
             )}
             {!host && teacherStream && <StreamAudio stream={teacherStream} onBlocked={() => setSilenced(true)} />}
-            {host && learnerPeers.map((p) => p.stream && <StreamAudio key={p.id} stream={p.stream} />)}
+            {/* A muted learner is silent here at once, even if their own device is slow to hear about it. */}
+            {host && learnerPeers.map((p) => p.stream && <StreamAudio key={p.id} stream={p.stream} muted={!data.people.find((x) => x.userId === p.id)?.canSpeak} />)}
 
             {host && !live && (
               <div className="absolute inset-0 grid place-items-center bg-black/70 p-6 text-center">

@@ -153,6 +153,17 @@ export class Room {
     this.emit()
   }
 
+  // Teacher: mute every learner, or let them all speak. Shown and heard straight away, without waiting for the next check.
+  async setAllSpeaking(on) {
+    await this.post(on ? '/unmute-all' : '/mute-all')
+    if (this.stopped || !this.data) return
+    const people = this.data.people.map((p) => (p.role === 'learner' ? { ...p, canSpeak: on, ...(on ? { handRaisedAt: null } : {}) } : p))
+    this.data = { ...this.data, people }
+    for (const peer of this.peers.values()) peer.canSpeak = Boolean(people.find((p) => p.userId === peer.id)?.canSpeak)
+    this.routeAudio()
+    this.emit()
+  }
+
   async setCamera(on) {
     if (this.host) {
       if (on && !this.camera) {

@@ -129,7 +129,9 @@ export function Register() {
   const { signedIn } = useAuth()
   const navigate = useNavigate()
   const { lang } = useLang()
-  const [role, setRole] = useState('LEARNER')
+  // The email to a learner's parent links straight to the parent form.
+  const [params] = useSearchParams()
+  const [role, setRole] = useState(params.get('role') === 'parent' ? 'PARENT' : 'LEARNER')
   const [f, setF] = useState({ name: '', email: '', password: '', phase: '', grade: '', guardianEmail: '', acceptConduct: false, acceptPrivacy: false })
   const set = (k) => (e) => { setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }); clear(k) }
   const inv = (k) => ({ id: `f-${k}`, 'aria-invalid': Boolean(errors[k]) })

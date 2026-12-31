@@ -69,7 +69,7 @@ function CopyLink({ invite, who, L }) {
   const copy = () => navigator.clipboard?.writeText(invite.link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000) })
   return (
     <div className="mt-2">
-      <p className="text-[12px] font-semibold text-ink-soft">{who}</p>
+      <p className="text-[12px] font-semibold text-ink-soft">{who}{!invite.emailed && <span className="text-[#B91C1C]"> · {L('email not sent, share this link', 'e-mail non envoyé, partagez ce lien')}</span>}</p>
       <div className="mt-1 flex items-center gap-2">
         <input readOnly className="input !py-1.5 font-mono text-[12px]" value={invite.link} onFocus={(e) => e.target.select()} aria-label={`${who}: invitation link`} />
         <button type="button" onClick={copy} className="btn-outline btn-sm shrink-0">{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? L('Copied', 'Copié') : L('Copy', 'Copier')}</button>
@@ -101,7 +101,7 @@ function Enrolment({ app, client, L, onEnrolled }) {
         ) : <p className="mt-1 text-ink-soft">{L('The learner and parent accounts are under People in the admin portal.', 'Comptes sous Personnes.')}</p>}
         {result && (
           <div className="mt-3 rounded-xl bg-surface p-3">
-            <p className="text-[13px] text-ink-soft">{L('Invitations were emailed. If one does not arrive, send the link another way (WhatsApp, SMS). Each works for 7 days, once.', 'Invitations envoyées. Sinon, partagez le lien autrement.')}</p>
+            <p className="text-[13px] text-ink-soft">{L('Each invitation is emailed. If one does not arrive, send the link another way (WhatsApp, SMS). Each works for 7 days, once.', 'Invitations envoyées. Sinon, partagez le lien autrement.')}</p>
             <CopyLink invite={result.invites.learner} who={`${result.learner.name} (${result.learner.email})`} L={L} />
             {result.invites.parent
               ? <CopyLink invite={result.invites.parent} who={`${result.parent.name} (${result.parent.email})`} L={L} />
