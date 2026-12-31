@@ -252,6 +252,18 @@ router.post('/classes/:id/mute-all', h(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// Lets every learner in the room speak, as Let speak does for one: it answers their raised hands too. Each learner
+// still turns on their own microphone, and anyone who joins later starts muted.
+router.post('/classes/:id/unmute-all', h(async (req, res) => {
+  const c = await load(req);
+  hostOnly(req, c);
+  await prisma.liveParticipant.updateMany({
+    where: { liveClassId: c.id, userId: { not: c.teacherId }, user: { role: 'LEARNER' }, joinedAt: { not: null }, leftAt: null, removed: false },
+    data: { canSpeak: true, handRaisedAt: null },
+  });
+  res.json({ ok: true });
+}));
+
 // Moderated chat: the teacher can close it, delete any message; learners can send a private question.
 router.post('/classes/:id/chat', h(async (req, res) => {
   const c = await load(req);

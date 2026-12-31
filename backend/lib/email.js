@@ -24,18 +24,19 @@ const rows = (pairs) =>
     .map(([k, v]) => `<tr><td style="padding:8px 10px;border-bottom:1px solid #eee;color:#7A8592;width:42%;vertical-align:top">${esc(k)}</td><td style="padding:8px 10px;border-bottom:1px solid #eee;font-weight:600">${esc(v)}</td></tr>`)
     .join('')}</table>`;
 
+// True once Brevo has accepted it, false when it was only printed.
 async function send({ to, subject, html, replyTo }) {
   const key = process.env.BREVO_API_KEY;
   if (!key) {
     console.log(`[email] (not sent: no BREVO_API_KEY) to=${to} subject="${subject}"`);
-    return;
+    return false;
   }
   // Outside production only addresses in EMAIL_TEST_ALLOW get real email, so testing never writes to real parents.
   if (process.env.NODE_ENV !== 'production') {
     const allow = (process.env.EMAIL_TEST_ALLOW || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
     if (!allow.includes(String(to).toLowerCase())) {
       console.log(`[email] (not sent: ${to} is not in EMAIL_TEST_ALLOW) subject="${subject}"`);
-      return;
+      return false;
     }
   }
   const res = await fetch('https://api.brevo.com/v3/smtp/email', {
@@ -50,6 +51,7 @@ async function send({ to, subject, html, replyTo }) {
     }),
   });
   if (!res.ok) throw new Error(`Brevo ${res.status}: ${await res.text()}`);
+  return true;
 }
 
 const { waitUntil } = require('@vercel/functions');
@@ -71,10 +73,14 @@ async function sendAll(staff, parent) {
   results.filter((r) => r.status === 'rejected').forEach((r) => console.error('[email]', r.reason?.message || r.reason));
 }
 
-// One-off emails to portal users (password resets, absence alerts). Sent after the reply, like notify.
+// One-off emails to portal users (password resets, absence alerts). Sent after the reply, like notify, unless the
+// caller waits for it: it answers whether every message was sent.
 function deliver(...messages) {
   const job = Promise.allSettled(messages.filter(Boolean).map(send))
-    .then((results) => results.filter((r) => r.status === 'rejected').forEach((r) => console.error('[email]', r.reason?.message || r.reason)));
+    .then((results) => {
+      results.filter((r) => r.status === 'rejected').forEach((r) => console.error('[email]', r.reason?.message || r.reason));
+      return results.every((r) => r.status === 'fulfilled' && r.value);
+    });
   waitUntil(job);
   return job;
 }

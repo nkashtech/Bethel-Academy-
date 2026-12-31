@@ -11,7 +11,7 @@ import { Field } from '../../components/ui'
 
 const ROLES = [['', 'Everyone', 'Tous'], ['LEARNER', 'Learners', 'Élèves'], ['TEACHER', 'Teachers', 'Enseignants'], ['PARENT', 'Parents', 'Parents'], ['ADMIN', 'Admins', 'Admins']]
 const ROLE_ONE = { LEARNER: ['Learner', 'Élève'], TEACHER: ['Teacher', 'Enseignant'], PARENT: ['Parent', 'Parent'], ADMIN: ['Admin', 'Admin'] }
-const blank = { role: 'TEACHER', name: '', email: '', password: '', phase: '', grade: '', guardianEmail: '' }
+const blank = { role: 'TEACHER', name: '', email: '', password: '', phase: '', grade: '', guardianEmail: '', parentName: '' }
 const MARK = { PRESENT: ['Present', 'Présent', 'bg-[#DCFCE7] text-[#166534]'], LATE: ['Late', 'En retard', 'bg-gold-cream text-gold-deep'], ABSENT: ['Absent', 'Absent', 'bg-[#FEE2E2] text-[#991B1B]'], EXCUSED: ['Excused', 'Excusé', 'bg-line text-ink-soft'] }
 
 const ago = (d, L) => {
@@ -38,13 +38,26 @@ function InviteLink({ invite, name, L }) {
   const copy = () => navigator.clipboard?.writeText(invite.link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000) })
   return (
     <div className="mt-3 rounded-2xl border border-gold/50 bg-gold-cream p-3 text-[13px] text-royal-ink">
-      <p className="font-semibold">{L(`Invitation emailed${name ? ` to ${name}` : ''}.`, 'Invitation envoyée par e-mail.')}</p>
-      <p className="mt-0.5 text-ink-soft">{L(`If it doesn't arrive, send this link another way. It works until ${sastDay(invite.expiresAt)} and only once.`, `Sinon, envoyez ce lien autrement. Valable jusqu’au ${sastDay(invite.expiresAt, 'fr')}.`)}</p>
+      <p className="font-semibold">{invite.emailed ? L(`Invitation emailed${name ? ` to ${name}` : ''}.`, 'Invitation envoyée par e-mail.') : L(`The invitation${name ? ` for ${name}` : ''} could not be emailed.`, 'L’e-mail d’invitation n’a pas pu être envoyé.')}</p>
+      <p className="mt-0.5 text-ink-soft">{L(`${invite.emailed ? "If it doesn't arrive, send" : 'Send'} this link another way. It works until ${sastDay(invite.expiresAt)} and only once.`, `Sinon, envoyez ce lien autrement. Valable jusqu’au ${sastDay(invite.expiresAt, 'fr')}.`)}</p>
       <div className="mt-2 flex items-center gap-2">
         <input readOnly className="input !py-1.5 font-mono text-[12px]" value={invite.link} onFocus={(e) => e.target.select()} aria-label={L('Invitation link', 'Lien d’invitation')} />
         <button type="button" onClick={copy} className="btn-outline btn-sm shrink-0">{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? L('Copied', 'Copié') : L('Copy', 'Copier')}</button>
       </div>
     </div>
+  )
+}
+
+// What happened with the parent when a learner was linked to them.
+function ParentNotice({ parent, L }) {
+  if (!parent) return null
+  if (parent.kind === 'invited') return <InviteLink invite={parent} name={`${parent.name} (${parent.email})`} L={L} />
+  return (
+    <p className="mt-3 rounded-2xl border border-gold/50 bg-gold-cream p-3 text-[13px] text-royal-ink">
+      {parent.kind === 'off' ? L(`${parent.name}'s parent account is switched off, so they were not emailed.`, `Le compte de ${parent.name} est désactivé : aucun e-mail envoyé.`)
+        : parent.emailed ? L(`${parent.name} already uses Edubridge and was emailed that this learner is now in their account.`, `${parent.name} a déjà un compte et a été prévenu par e-mail.`)
+          : L(`This learner is now in ${parent.name}'s account, but the email to ${parent.email} could not be sent.`, `Élève lié au compte de ${parent.name}, mais l’e-mail n’a pas pu être envoyé.`)}
+    </p>
   )
 }
 
@@ -66,11 +79,12 @@ function Profile({ id, onClose, onChanged, openOther }) {
   const { L, lang } = useLang()
   const [data, setData] = useState(null)
   const [invite, setInvite] = useState(null)
+  const [parent, setParent] = useState(null)
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState({})
   const [busy, setBusy] = useState(false)
   const load = () => portalApi.get(`/people/${id}`).then(({ data: d }) => { setData(d); setForm({ name: d.person.name, phase: d.person.phase || '', grade: d.person.grade || '', guardianEmail: d.person.guardianEmail || '' }) }).catch((err) => { toast.error(portalError(err)); onClose() })
-  useEffect(() => { setData(null); setInvite(null); setEditing(false); load() }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setData(null); setInvite(null); setParent(null); setEditing(false); load() }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
@@ -82,11 +96,12 @@ function Profile({ id, onClose, onChanged, openOther }) {
     try { await fn(); done?.(); await load(); onChanged() } catch (err) { toast.error(portalError(err)) } finally { setBusy(false) }
   }
   const resend = () => act(async () => { const { data: r } = await portalApi.post(`/people/${id}/invite`); setInvite(r.invite) })
+  const tellParent = () => act(async () => { const { data: r } = await portalApi.post(`/people/${id}/parent`); setParent(r.parent) })
   const toggle = () => act(() => portalApi.patch(`/people/${id}`, { active: !data.person.active }))
   const save = (e) => {
     e.preventDefault()
     const body = data.person.role === 'LEARNER' ? form : { name: form.name }
-    act(() => portalApi.patch(`/people/${id}`, body), () => { setEditing(false); toast.success(L('Saved', 'Enregistré')) })
+    act(async () => { const { data: r } = await portalApi.patch(`/people/${id}`, body); setParent(r.parent) }, () => { setEditing(false); toast.success(L('Saved', 'Enregistré')) })
   }
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
 
@@ -118,6 +133,7 @@ function Profile({ id, onClose, onChanged, openOther }) {
               <button onClick={toggle} disabled={busy} className="btn-outline btn-sm"><Power size={14} />{p.active ? L('Switch off', 'Désactiver') : L('Switch on', 'Réactiver')}</button>
             </div>
             <InviteLink invite={invite} name={p.name} L={L} />
+            <ParentNotice parent={parent} L={L} />
 
             {editing && (
               <form onSubmit={save} className="mt-4 grid gap-3 rounded-2xl border border-line p-4 sm:grid-cols-2">
@@ -126,7 +142,7 @@ function Profile({ id, onClose, onChanged, openOther }) {
                   <>
                     <Field label={L('Academic track', 'Parcours')} required><select className="input" value={form.phase} onChange={set('phase')} required>{PHASES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></Field>
                     <Field label={L('Grade', 'Classe')} required><select className="input" value={form.grade} onChange={set('grade')} required>{gradeOptions.map((g) => <option key={g}>{g}</option>)}</select></Field>
-                    <Field label={L("Parent's email", 'E-mail du parent')} className="sm:col-span-2" hint={L('The parent account with this email follows this learner.', 'Le compte parent avec cet e-mail suit cet élève.')}><input className="input" type="email" value={form.guardianEmail} onChange={set('guardianEmail')} /></Field>
+                    <Field label={L("Parent's email", 'E-mail du parent')} className="sm:col-span-2" hint={L('A new parent is emailed: an invitation if they have no account yet.', 'Un nouveau parent est prévenu par e-mail, avec une invitation s’il n’a pas de compte.')}><input className="input" type="email" value={form.guardianEmail} onChange={set('guardianEmail')} /></Field>
                   </>
                 )}
                 <div className="flex gap-2 sm:col-span-2"><button className="btn-gold btn-sm" disabled={busy}>{L('Save', 'Enregistrer')}</button><button type="button" className="btn-outline btn-sm" onClick={() => setEditing(false)}>{L('Cancel', 'Annuler')}</button></div>
@@ -162,7 +178,10 @@ function Profile({ id, onClose, onChanged, openOther }) {
                       <span><b className="text-royal-ink">{data.guardian.name}</b><span className="block text-[12px] text-ink-muted">{data.guardian.email}</span></span><JoinBadge p={data.guardian} L={L} />
                     </button>
                   ) : data.guardian?.noAccount ? (
-                    <p className="rounded-2xl border border-dashed border-line px-4 py-3 text-[13px] text-ink-soft">{L(`${data.guardian.email} has no parent account yet. Add a Parent with that email (above) to let them follow this learner.`, `${data.guardian.email} n’a pas encore de compte parent.`)}</p>
+                    <div className="rounded-2xl border border-dashed border-line px-4 py-3 text-[13px] text-ink-soft">
+                      <p>{L(`${data.guardian.email} has no parent account yet. Invite them to follow this learner.`, `${data.guardian.email} n’a pas encore de compte parent.`)}</p>
+                      <button onClick={tellParent} disabled={busy} className="btn-gold btn-sm mt-2"><Mail size={14} />{L('Invite the parent', 'Inviter le parent')}</button>
+                    </div>
                   ) : <p className="text-[13px] text-ink-muted">{L('No parent email on this account. Use Edit to add one.', 'Aucun e-mail parent.')}</p>}
                 </Section>
                 {data.application && (
@@ -233,6 +252,7 @@ export default function People() {
   const [form, setForm] = useState(blank)
   const [busy, setBusy] = useState(false)
   const [lastInvite, setLastInvite] = useState(null)
+  const [lastParent, setLastParent] = useState(null)
   const openId = Number(params.get('open')) || null
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
   const open = (id) => setParams((p) => { const n = new URLSearchParams(p); if (id) n.set('open', id); else n.delete('open'); return n })
@@ -253,6 +273,7 @@ export default function People() {
       const { data } = await portalApi.post('/people', form)
       if (data.invite) setLastInvite({ ...data.invite, name: form.name })
       else { setLastInvite(null); toast.success(L(`${form.name} can now sign in with this email and password.`, `${form.name} peut se connecter.`)) }
+      setLastParent(data.parent)
       setForm({ ...blank, role: form.role })
       load()
     } catch (err) { toast.error(portalError(err)) } finally { setBusy(false) }
@@ -278,7 +299,8 @@ export default function People() {
               <>
                 <Field label={L('Academic track', 'Parcours')} required><select className="input" value={form.phase} onChange={set('phase')} required><option value="" disabled>{L('Choose…', 'Choisir…')}</option>{PHASES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></Field>
                 <Field label={L('Grade', 'Classe')} required><select className="input" value={form.grade} onChange={set('grade')} required><option value="" disabled>{L('Choose…', 'Choisir…')}</option>{gradeOptions.map((g) => <option key={g}>{g}</option>)}</select></Field>
-                <Field label={L("Parent's email", 'E-mail du parent')} hint={L('Links the learner to that parent account.', 'Lie l’élève à ce compte parent.')}><input className="input" type="email" value={form.guardianEmail} onChange={set('guardianEmail')} /></Field>
+                <Field label={L("Parent's email", 'E-mail du parent')} hint={L('They are emailed an invitation, or told about this learner if they already have an account.', 'Il reçoit une invitation, ou un avis s’il a déjà un compte.')}><input className="input" type="email" value={form.guardianEmail} onChange={set('guardianEmail')} /></Field>
+                {form.guardianEmail && <Field label={L("Parent's name", 'Nom du parent')} hint={L('Used if they have no account yet.', 'Utilisé s’il n’a pas encore de compte.')}><input className="input" value={form.parentName} onChange={set('parentName')} maxLength={120} /></Field>}
               </>
             )}
             <details className="text-[13px]">
@@ -288,6 +310,7 @@ export default function People() {
             <button className="btn-gold w-full" disabled={busy}>{busy ? <Loader2 size={16} className="animate-spin" /> : form.password ? <UserPlus size={16} /> : <Mail size={16} />}{form.password ? L('Add account', 'Ajouter') : L('Add and send invitation', 'Ajouter et inviter')}</button>
           </form>
           <InviteLink invite={lastInvite} name={lastInvite?.name} L={L} />
+          <ParentNotice parent={lastParent} L={L} />
         </Panel>
         <Panel>
           <div className="mb-4 flex flex-wrap gap-3">
